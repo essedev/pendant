@@ -116,15 +116,32 @@ final class SubmissionClient {
     else { return .failed(String(localized: "No server set up.")) }
     var request = credentials.get(url, timeout: Self.timeout)
     request.httpMethod = "DELETE"
+    var waited: Double = 0
     do {
-      let (_, response) = try await session.data(for: request)
-      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-      log.record("submissionDelete", "\(op.id), HTTP \(status)")
-      switch status {
-      case 200, 204: return .deleted
-      case 404: return .notFound
-      case 401, 403: return .failed(String(localized: "The server rejected the token."))
-      default: return .failed(String(localized: "The server answered with an error (\(status))."))
+      while true {
+        let (_, response) = try await session.data(for: request)
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        log.record("submissionDelete", "\(op.id), HTTP \(status)")
+        switch status {
+        case 200, 204: return .deleted
+        case 404: return .notFound
+        case 401, 403: return .failed(String(localized: "The server rejected the token."))
+        case 409:
+          // Still closing on the server: it says when to ask again. Without a Retry-After the
+          // conversation is still being recorded, and waiting would not help.
+          guard let wait = http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
+          else {
+            return .failed(String(localized: "The server is still recording this conversation."))
+          }
+          guard waited + wait <= capture.config.deleteWaitMax else {
+            return .failed(String(localized: "The server is still closing this conversation."))
+          }
+          try await Task.sleep(for: .seconds(wait))
+          waited += wait
+        default:
+          return .failed(String(localized: "The server answered with an error (\(status))."))
+        }
       }
     } catch {
       log.record("submissionDelete", "\(op.id), \(error.localizedDescription)")

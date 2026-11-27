@@ -3826,6 +3826,26 @@
         }
       }
     },
+    "The server is still closing this conversation." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server sta ancora chiudendo questa conversazione."
+          }
+        }
+      }
+    },
+    "The server is still recording this conversation." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server sta ancora registrando questa conversazione."
+          }
+        }
+      }
+    },
     "The server is transcribing it." : {
       "localizations" : {
         "it" : {

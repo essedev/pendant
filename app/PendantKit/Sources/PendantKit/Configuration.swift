@@ -105,6 +105,9 @@ public struct Configuration: Codable, Equatable, Sendable {
   public var transcriptCheckMax: Double
   /// Seconds after a conversation closes past which the app stops asking for its transcript.
   public var transcriptGiveUp: Double
+  /// Longest wait, in seconds, for the server to finish closing a conversation before deleting
+  /// it: it answers 409 with a `Retry-After` until then.
+  public var deleteWaitMax: Double
   /// Notify when the pendant stays disconnected while recording.
   public var notifyDisconnect: Bool
   /// Seconds before that notification.
@@ -183,6 +186,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     transcriptCheckFirst = 60
     transcriptCheckMax = 900
     transcriptGiveUp = 86400
+    deleteWaitMax = 60
     notifyDisconnect = true
     disconnectNotifyAfter = 120
     notifyUplink = true
@@ -272,6 +276,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     transcriptCheckFirst = number(.transcriptCheckFirst, d.transcriptCheckFirst, 10...3600)
     transcriptCheckMax = number(.transcriptCheckMax, d.transcriptCheckMax, 60...7200)
     transcriptGiveUp = number(.transcriptGiveUp, d.transcriptGiveUp, 3600...604800)
+    deleteWaitMax = number(.deleteWaitMax, d.deleteWaitMax, 0...600)
     notifyDisconnect = value(.notifyDisconnect, d.notifyDisconnect)
     disconnectNotifyAfter = number(.disconnectNotifyAfter, d.disconnectNotifyAfter, 10...86400)
     notifyUplink = value(.notifyUplink, d.notifyUplink)
@@ -325,6 +330,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     try c.encode(transcriptCheckFirst, forKey: .transcriptCheckFirst)
     try c.encode(transcriptCheckMax, forKey: .transcriptCheckMax)
     try c.encode(transcriptGiveUp, forKey: .transcriptGiveUp)
+    try c.encode(deleteWaitMax, forKey: .deleteWaitMax)
     try c.encode(notifyDisconnect, forKey: .notifyDisconnect)
     try c.encode(disconnectNotifyAfter, forKey: .disconnectNotifyAfter)
     try c.encode(notifyUplink, forKey: .notifyUplink)
@@ -361,7 +367,7 @@ public struct Configuration: Codable, Equatable, Sendable {
       signatureDaysBefore, liveActivity,
       liveActivityPauseEnd, liveActivityAlways
     case resumeGrace, pendantName, appearance, displayStyle, accentStyle
-    case transcripts, transcriptCheckFirst, transcriptCheckMax, transcriptGiveUp
+    case transcripts, transcriptCheckFirst, transcriptCheckMax, transcriptGiveUp, deleteWaitMax
     case probeTimeout, searchPatience, linkPatience
   }
 }
