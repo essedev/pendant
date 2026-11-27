@@ -104,7 +104,7 @@ struct PendantPage: View {
             "Forget \(model.config.pendantName)?", isPresented: $confirmForget,
             titleVisibility: .visible
           ) {
-            Button("Forget the pendant") { model.forgetPendant() }
+            Button("Forget the pendant", role: .destructive) { model.forgetPendant() }
             Button("Cancel", role: .cancel) {}
           } message: {
             Text(
@@ -291,6 +291,8 @@ struct ServerPage: View {
   @Environment(AppModel.self) private var model
   /// An address typed before any token, kept until the token arrives.
   @State private var draftAddress: String?
+  /// Turning the transcripts off deletes the ones on the phone: asked first.
+  @State private var confirmTranscriptsOff = false
 
   var body: some View {
     @Bindable var model = model
@@ -339,7 +341,29 @@ struct ServerPage: View {
             footer: "It’s sent to the server with every conversation.")
         }
         CellGroup(footer: transcriptsFooter) {
-          ToggleRow(label: "Transcripts on the phone", isOn: $model.config.transcripts)
+          ToggleRow(
+            label: "Transcripts on the phone",
+            isOn: Binding(
+              get: { model.config.transcripts },
+              set: { on in
+                if !on && model.hasStoredTranscripts {
+                  confirmTranscriptsOff = true
+                } else {
+                  model.config.transcripts = on
+                }
+              })
+          )
+          .confirmationDialog(
+            "Turn off transcripts on the phone?", isPresented: $confirmTranscriptsOff,
+            titleVisibility: .visible
+          ) {
+            Button("Turn off and delete them", role: .destructive) {
+              model.config.transcripts = false
+            }
+            Button("Cancel", role: .cancel) {}
+          } message: {
+            Text("The transcripts on this phone are deleted. On the server they stay.")
+          }
         }
         CellGroup {
           Row("Last contact", value: lastContact)
@@ -764,7 +788,7 @@ struct AdvancedPage: View {
             "Reset the settings to their defaults?", isPresented: $confirmReset,
             titleVisibility: .visible
           ) {
-            Button("Reset to defaults") { model.resetSettings() }
+            Button("Reset to defaults", role: .destructive) { model.resetSettings() }
             Button("Cancel", role: .cancel) {}
           } message: {
             Text(

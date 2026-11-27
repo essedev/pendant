@@ -3986,6 +3986,16 @@
         }
       }
     },
+    "The transcripts on this phone are deleted. On the server they stay." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le trascrizioni su questo telefono vengono cancellate. Sul server restano."
+          }
+        }
+      }
+    },
     "Theme" : {
       "localizations" : {
         "it" : {
@@ -4152,6 +4162,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riaccendilo dal Centro di Controllo o dalle Impostazioni. Intanto il ciondolo registra nella sua memoria."
+          }
+        }
+      }
+    },
+    "Turn off and delete them" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattiva e cancellale"
+          }
+        }
+      }
+    },
+    "Turn off transcripts on the phone?" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattivare le trascrizioni sul telefono?"
           }
         }
       }

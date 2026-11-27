@@ -362,6 +362,8 @@ struct Row<Accessory: View>: View {
   var warn = false
   var chevron = false
   var disabled = false
+  /// An action that deletes something: red text, as iOS draws it.
+  var destructive = false
   @ViewBuilder var accessory: Accessory
 
   var body: some View {
@@ -369,7 +371,7 @@ struct Row<Accessory: View>: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(label)
           .type(17, 24)
-          .foregroundStyle(disabled ? Theme.ink3 : Theme.ink)
+          .foregroundStyle(disabled ? Theme.ink3 : destructive ? Theme.red : Theme.ink)
         if let subtitle {
           Text(subtitle).type(13, 18).foregroundStyle(Theme.ink2)
         }
@@ -400,11 +402,11 @@ extension Row where Accessory == EmptyView {
   init(
     _ label: LocalizedStringResource, subtitle: LocalizedStringResource? = nil,
     value: LocalizedStringResource? = nil, warn: Bool = false,
-    chevron: Bool = false, disabled: Bool = false
+    chevron: Bool = false, disabled: Bool = false, destructive: Bool = false
   ) {
     self.init(
       label: label, subtitle: subtitle, value: value, warn: warn, chevron: chevron,
-      disabled: disabled
+      disabled: disabled, destructive: destructive
     ) { EmptyView() }
   }
 }

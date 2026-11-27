@@ -431,6 +431,11 @@ final class AppModel {
     if let grace = info.resumeGrace, grace != config.resumeGrace { config.resumeGrace = grace }
   }
 
+  /// Whether some transcript is kept on this phone.
+  var hasStoredTranscripts: Bool {
+    conversations.conversations.contains { $0.submission?.transcript != nil }
+  }
+
   /// Whether a conversation can be deleted on the server now.
   func canDeleteOnServer(_ c: Conversation) -> Bool {
     guard c.status != .live, let op = c.submission else { return false }

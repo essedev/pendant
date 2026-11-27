@@ -314,21 +314,27 @@ struct ConversationView: View {
             Button {
               askingDelete = true
             } label: {
-              Row(deleting ? "Deleting…" : "Delete conversation", disabled: deleting)
+              Row(
+                deleting ? "Deleting…" : "Delete conversation", disabled: deleting,
+                destructive: true)
             }
             .buttonStyle(.plain)
             .disabled(deleting)
             // On iOS 26 the dialog is a popover anchored to the view that carries it: on the
-            // page it pointed at the page's centre. Ink, not red: red means only recording
-            // (DECISIONS, interface).
+            // page it pointed at the page's centre. Both choices delete something: destructive,
+            // red as iOS draws them (DECISIONS, "Destructive actions").
             .confirmationDialog(
               "Delete the conversation from \(Clock.time(c.start))?", isPresented: $askingDelete,
               titleVisibility: .visible
             ) {
               if model.canDeleteOnServer(c) {
-                Button("Delete from the server too") { delete(c, onServer: true) }
+                Button("Delete from the server too", role: .destructive) {
+                  delete(c, onServer: true)
+                }
               }
-              Button("Remove from this phone only") { delete(c, onServer: false) }
+              Button("Remove from this phone only", role: .destructive) {
+                delete(c, onServer: false)
+              }
               Button("Cancel", role: .cancel) {}
             } message: {
               Text(deleteMessage(c))

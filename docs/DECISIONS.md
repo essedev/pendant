@@ -106,7 +106,8 @@ Cloudflare write to their logs.
 
 The app takes the shape of variant L of the mockup (`docs/concepts/concept-a-app-fable.html`,
 `ARCHITECTURE.md #Interface`): the home screen is the display of a recorder, red means only
-recording, and there is a single recessed button (graphite "Pausa", red "Riprendi"). Graphite
+recording (the one exception, since 2026-11-27, are the actions that delete, red as iOS draws
+them), and there is a single recessed button (graphite "Pausa", red "Riprendi"). Graphite
 and red is the default theme: display and accent can be chosen (from Themes, 2026-11-27).
 Rejected, after twelve rounds: today's technical screen, the remote control with a huge
 button, the diary as home screen, the native iOS list, the pendant photographed or drawn in
@@ -225,8 +226,10 @@ deletes audio and transcript on the server for real (an exception to the soft de
 privacy towards people recorded by mistake), `Togli solo da questo telefono` leaves the server
 as it is. The first choice appears only when the server declares `delete` and before
 `expires_at`; otherwise the dialogue says why only the phone is offered. Rejected a phone-only
-deletion as the sole option (a false sense of having deleted) and a red button (red means only
-recording).
+deletion as the sole option (a false sense of having deleted). Both choices, like every
+action that deletes or forgets, follow iOS: red text on the row that deletes, the destructive
+role in the confirmation dialog; turning the transcripts off asks before deleting the ones on
+the phone.
 
 ## 2026-11-27 The app in English and Italian: English in the code, Italian in String Catalogs
 
