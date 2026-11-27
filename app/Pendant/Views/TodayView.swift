@@ -318,23 +318,25 @@ struct ConversationView: View {
             }
             .buttonStyle(.plain)
             .disabled(deleting)
+            // On iOS 26 the dialog is a popover anchored to the view that carries it: on the
+            // page it pointed at the page's centre. Ink, not red: red means only recording
+            // (DECISIONS, interface).
+            .confirmationDialog(
+              "Delete the conversation from \(Clock.time(c.start))?", isPresented: $askingDelete,
+              titleVisibility: .visible
+            ) {
+              if model.canDeleteOnServer(c) {
+                Button("Delete from the server too") { delete(c, onServer: true) }
+              }
+              Button("Remove from this phone only") { delete(c, onServer: false) }
+              Button("Cancel", role: .cancel) {}
+            } message: {
+              Text(deleteMessage(c))
+            }
           }
         }
       }
       .padding(.bottom, 32)
-    }
-    // Ink, not red: red means only recording (DECISIONS, interface).
-    .confirmationDialog(
-      "Delete the conversation from \(Clock.time(c.start))?", isPresented: $askingDelete,
-      titleVisibility: .visible
-    ) {
-      if model.canDeleteOnServer(c) {
-        Button("Delete from the server too") { delete(c, onServer: true) }
-      }
-      Button("Remove from this phone only") { delete(c, onServer: false) }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text(deleteMessage(c))
     }
     .alert(
       "Deletion", isPresented: Binding(get: { deleteProblem != nil }, set: { _ in })
