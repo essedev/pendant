@@ -2,8 +2,9 @@ import Foundation
 import Observation
 import PendantKit
 
-/// Brings the audio the pendant recorded in its memory to the server (ARCHITECTURE, "Offline
-/// audio"; DECISIONS, "Offline audio from the pendant's memory").
+/// Brings the audio the pendant recorded in its memory to the server (docs/protocol.md,
+/// `offline`; ARCHITECTURE, "Audio custody"; DECISIONS, "Offline audio from the pendant's
+/// memory").
 ///
 /// On connection, when the policy is Send and the server declares `offline`, it downloads the
 /// memory into a file, cuts it into pieces with `OfflinePlan` (PendantKit, tested), deletes what

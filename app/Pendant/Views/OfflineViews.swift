@@ -2,7 +2,7 @@ import PendantKit
 import SwiftUI
 
 /// The offline audio as the screens show it: what is in the pendant, what waits on the phone,
-/// what the app is doing (ARCHITECTURE, "Offline audio").
+/// what the app is doing (docs/protocol.md, `offline`).
 struct OfflineStatus: Equatable {
   var activity: OfflineSync.Activity = .idle
   /// Seconds still in the pendant's memory, about; nil without the pendant.

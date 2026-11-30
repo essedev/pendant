@@ -307,32 +307,21 @@ protocol was read): they come from the firmware code, the app does not choose th
 
 ## Server contract
 
-The app talks to any server that implements this protocol; today it is Nexus's
-`audio_stream`, which speaks it like the Omi app.
+The protocol is in [protocol.md](protocol.md): a base every server implements (WebSocket,
+PCM, `CloseStream`) and additions a server declares in `Hello` (`submission`, `delete`,
+`offline`, `mark`). Today the server is Nexus's `audio_stream`. The app's side:
 
-| Item | Value |
+| Part | In the app |
 |---|---|
-| Endpoint | `GET /api/audio-stream/ws`, `wss://`. In the app you type only the server name: the path is part of the protocol |
-| Authentication | Dedicated token in `?token=` or `Authorization: Bearer` |
-| Audio | Binary PCM s16le frames, mono, 16 kHz |
-| Close | `{"type":"CloseStream"}` closes the conversation |
-| Interruption | Without `CloseStream` the session stays `interrupted` for 120 s and resumes |
-| Ping | Every 20 s during silence: Cloudflare closes after about 100 s without traffic |
-| Empty session | Under 2 s of audio it does not become a transcription |
-| Connection test | Opens and closes without `CloseStream`, and never while a conversation is open: opening resumes the interrupted session within the grace period, and `CloseStream` would close it |
-| Handshake errors | 401 or 403 token rejected, no response or 5xx server unreachable, anything else a different protocol |
-| Hello | Right after the upgrade the server may introduce itself: `{"type":"Hello","protocol":1,"features":[...],"resume_grace":120}`. `features` lists the additions it supports (`submission`, `delete`, `mark`); `resume_grace` replaces the app's copy of the grace. Without `Hello` the server speaks the base protocol (the Omi app's): audio and `CloseStream` only. The app shows the version in Server and offers an addition only when it is declared |
-| Submission | After the upgrade the server may send `{"type":"Submission","id":...,"url":...,"expires_at":...}`: the long-running operation of this conversation (Nexus DECISIONS #166). A resumed session sends the same id. Text messages of unknown type are ignored |
-| Reading the submission | `GET` on `url` (a path on the server or absolute; without it `/api/submissions/{id}`), same token in `Authorization: Bearer`, never in the query. Body `{"id","status":"pending"\|"running"\|"done"\|"failed","result","error":{"message"}}`: `result` only with `done`, `error` only with `failed`, `Retry-After` while pending or running. 401 token, 404 unknown, outside the token's reach or past `expires_at`, 502 the server's storage did not answer (retried). `expires_at` (ISO 8601, also in the reading) is until when the token may read and delete it: the server decides it (Nexus: 30 days for the pendant) |
-| Deleting the submission | `DELETE` on the same URL and token, only when the server declares `delete` and before `expires_at`: audio and transcript disappear from the server. 204 deleted (also when already deleted), 404 unknown or out of reach, 409 still closing (with `Retry-After`: the app waits and asks again, up to `deleteWaitMax`, 60 s) or still recording (without it). The app always also offers removing the conversation from the phone only |
-| Offline audio | When the server declares `offline` (optional `offline_url`, default `/api/audio-stream/offline`, and `offline_max_seconds`): `POST` per piece, same token, `Idempotency-Key: <pendant>:<epoch of the first packet>:<seq_first>-<seq_last>`, `multipart/form-data` with `metadata` (JSON: `device`, `seq_first`, `seq_last`, `started_at`, `ended_at`, `spans` of `at` and `frames`, `continues` a submission or null, `language`) and `audio` (Ogg Opus, 16 kHz mono, 20 ms frames, the spans one after the other without the silences between them). Answer 201, or 200 for a key already received: `{"type":"Submission","id","url","expires_at","continued"}`; `continued` true when the server folded the piece into the submission it continues |
-| Transcript | `result.transcript`: `text`, `language`, `duration`, `segments` (`speaker`, `start`, `end`, `text`), the same fields as the Omi app's segments. `speaker` is a number from 0 (the app writes "Persona 1") or a label, absent when the server does not separate speakers. With segments the app shows a paragraph per speaker, with `text` only a single paragraph; `done` with empty segments and text: no speech recognised. `done` with no result: too short to transcribe |
+| Stream, `Hello`, the `Submission` announcement, `Mark` | `StreamUplink` |
+| Reading and deleting submissions | `SubmissionClient`, schedule in `SubmissionSchedule` |
+| Offline audio | `OfflineSync`, judgement and Ogg in `Offline.swift` |
+| Connection test | `ServerProbe` |
 
 To add in Nexus, proposed, one at a time when the milestone needs them:
 
 | Addition | Why |
 |---|---|
-| Bookmarks | The `Mark` message of the system controls: a time inside the conversation. Today `audio_stream` ignores it harmlessly |
 | Pendant events and heartbeat | State history and a Telegram alert if the app goes quiet |
 | Notes | Audio of a note, transcribed and stored separately from the conversations |
 | Opus instead of PCM | From about 115 to about 7 MB per hour of data from the phone, decoding on Nexus |

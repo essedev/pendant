@@ -203,7 +203,7 @@ in Nexus, where "Operation" already means something else: the server announces i
 WebSocket when the stream opens, and the app reads it with a `GET`, spacing the reads, until
 it is done or failed. The read uses the same token as the stream, in the header, and may read
 only the submissions born from that token. In Nexus it is a generic primitive (Nexus DECISIONS
-#166), not a pendant feature; the contract is in ARCHITECTURE, "Server contract".
+#166), not a pendant feature; the contract is in `docs/protocol.md`.
 Rejected: push notifications (the Personal Team has no APNs), webhooks (a phone has no address
 to call), a signed URL as the receipt (it ends up in proxy logs), and giving the stream token
 read access to the server's entities (too wide for one client). A server without submissions
