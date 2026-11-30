@@ -31,6 +31,8 @@ public enum StoredPackets {
   public static let packetBytes = 444
   /// Bytes of frames in a packet, each as `[length][frame]`.
   public static let audioBytes = 440
+  /// Seconds of audio in a packet, about: five frames of 20 ms. For estimates on screen only.
+  public static let packetSeconds = 0.1
 
   /// The packets in the bytes of a read that started at `firstSeq`; a trailing partial packet
   /// is left out.

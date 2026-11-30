@@ -19,8 +19,13 @@ hours is still to be measured in use (`ARCHITECTURE.md #Pendant checks`).
   Live Activity, starting paused and the idle warning.
 - [ ] M8 Status to the server: pendant events and a periodic heartbeat, a Telegram alert if
   the app goes silent or the pendant stays disconnected. Addition on the Nexus side.
-- [ ] M9 Offline audio from storage: read on connection, sent to the server with the real
-  time, advanced only after confirmation. Requires the addition on the Nexus side.
+- [ ] M9 Offline audio from storage: the app side is done (30/11): download on connection,
+  judged by what the app was doing (recording: sent, the first piece inside the interrupted
+  conversation; paused: deleted; unknown: asked), uploaded as Ogg Opus with an idempotency
+  key, kept on the phone until confirmed, shown on Adesso, Oggi and in Audio offline. The
+  parser and the Ogg file are checked on a real dump of the memory. Still to do: the Nexus
+  side (requested), then on the pendant how long an hour takes to download and whether the
+  download holds alongside the live audio.
 - [ ] M10 Notes by taps: opening and closing, voice check, sent to the server as a note.
 
 After M10, two weeks of use, then the choice: keep Omi (and the $99 Apple account) or switch to

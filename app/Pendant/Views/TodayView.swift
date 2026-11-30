@@ -160,7 +160,12 @@ private struct ConversationRow: View {
           Text("in progress").type(13, 18).foregroundStyle(Theme.ink2)
         } else {
           Text(DurationFormat.words(c.duration(now: now))).type(17, 24)
-          Text("until \(Clock.time(c.end ?? now))").type(13, 18).foregroundStyle(Theme.ink2)
+          Text(
+            c.isOffline
+              ? "until \(Clock.time(c.end ?? now)) · from the memory"
+              : "until \(Clock.time(c.end ?? now))"
+          )
+          .type(13, 18).foregroundStyle(Theme.ink2)
         }
       }
       .foregroundStyle(Theme.ink)
@@ -309,6 +314,12 @@ struct ConversationView: View {
             "Status", value: state(c, queued: queued, seconds: s.queuedSeconds),
             warn: queued || c.status == .queued)
           Row("Server", value: .verbatim(s.serverHost))
+          if c.isOffline {
+            Row("Recorded", value: "in the pendant’s memory")
+          }
+          if let seconds = c.offlineSeconds, seconds > 0 {
+            Row("From the memory", value: .verbatim(DurationFormat.words(seconds)))
+          }
         }
         if !live {
           CellGroup {
@@ -400,7 +411,8 @@ struct ConversationView: View {
   private func state(_ c: Conversation, queued: Bool, seconds: Double)
     -> LocalizedStringResource
   {
-    switch c.status {
+    if c.isOffline { return "Sent from the pendant’s memory" }
+    return switch c.status {
     case .live: queued ? "Last \(DurationFormat.words(seconds)) queued" : "Sending while you talk"
     case .sent: "Sent at \(Clock.time(c.end ?? c.start))"
     case .queued: "Queued since \(Clock.time(c.end ?? c.start))"
@@ -411,7 +423,11 @@ struct ConversationView: View {
   private func footer(_ c: Conversation, queued: Bool, seconds: Double)
     -> LocalizedStringResource
   {
-    switch c.status {
+    if c.isOffline {
+      return
+        "The pendant recorded it in its memory away from the phone; the app sent it when the pendant came back."
+    }
+    return switch c.status {
     case .live:
       queued
         ? "The server isn’t responding: the audio of the last \(DurationFormat.words(seconds)) waits on the phone and goes out by itself when the server is back online."

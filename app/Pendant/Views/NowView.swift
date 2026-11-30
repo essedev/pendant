@@ -31,6 +31,12 @@ struct NowView: View {
             .padding(.horizontal, Theme.Gutter.surface)
             .padding(.top, 16)
         }
+        let offline = model.offlineStatus
+        if OfflineCard.shows(offline) {
+          OfflineCard(status: offline)
+            .padding(.horizontal, Theme.Gutter.surface)
+            .padding(.top, 16)
+        }
         DaySection(showsDay: s.mode == .recording)
           .padding(.top, 28)
           .padding(.bottom, 32)
@@ -406,6 +412,7 @@ private struct DaySection: View {
               NavigationLink(value: c.id) {
                 Row(
                   .verbatim(Clock.time(c.start)),
+                  subtitle: c.isOffline ? "From the pendant’s memory" : nil,
                   value: .verbatim(DurationFormat.words(c.duration(now: now))), chevron: true)
               }
               .buttonStyle(.plain)

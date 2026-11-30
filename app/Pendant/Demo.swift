@@ -17,6 +17,8 @@ enum DemoScene: String, CaseIterable {
   case homeCut = "home.cut"
   case homeFirst = "home.first"
   case homeBusy = "home.busy"
+  case homeOffline = "home.offline"
+  case homeOfflineAsk = "home.offline.ask"
   case homeDenied = "home.denied"
   case homeToken = "home.token"
   case homeFull = "home.full"
@@ -178,7 +180,38 @@ enum DemoScene: String, CaseIterable {
 
   /// A server that introduces itself with the additions the app knows.
   var serverInfo: ServerInfo {
-    ServerInfo(protocolVersion: 1, features: ["submission", "delete"], resumeGrace: 120)
+    ServerInfo(protocolVersion: 1, features: ["submission", "delete", "offline"], resumeGrace: 120)
+  }
+
+  /// The offline audio of the scene.
+  var offlineStatus: OfflineStatus {
+    func piece(_ h: Int, _ m: Int, minutes: Double, asking: Bool = false) -> OfflineSync.Piece {
+      let start = Self.at(h, m)
+      return OfflineSync.Piece(
+        id: UUID(), key: "demo-\(h)-\(m)", seqFirst: 0, seqLast: 0, startedAt: start,
+        endedAt: start.addingTimeInterval(minutes * 60), seconds: minutes * 60,
+        spans: [], continues: nil, state: asking ? .asking : .pending, attempts: 0)
+    }
+    var s = OfflineStatus(serverTakesOffline: true)
+    s.inPendant = 0
+    s.memoryUsed = 0.004
+    s.lastSync = Self.at(16, 2)
+    switch self {
+    case .homeOffline:
+      s.activity = .reading(done: 1800, total: 7200)
+      s.inPendant = 12 * 60
+    case .homeOfflineAsk:
+      s.asking = [piece(7, 40, minutes: 6, asking: true)]
+    case .pageOffline:
+      s.inPendant = 12 * 60
+      s.memoryUsed = 0.03
+      s.toSend = [piece(15, 30, minutes: 5), piece(15, 41, minutes: 3)]
+      s.asking = [piece(7, 40, minutes: 6, asking: true)]
+      s.deletedSeconds = 4 * 60
+    default:
+      break
+    }
+    return s
   }
 
   var snapshot: AppModel.Snapshot {
@@ -187,7 +220,7 @@ enum DemoScene: String, CaseIterable {
       mode: .recording, since: n.addingTimeInterval(-728), battery: 84,
       serverHost: "server.example.com", serverState: .online, level: -16.7, firmware: "3.0.21")
     switch self {
-    case .homePause, .homeBusy, .pageControlsPause:
+    case .homePause, .homeBusy, .homeOffline, .homeOfflineAsk, .pageControlsPause:
       s.mode = .paused
       s.since = n.addingTimeInterval(-130)
     case .homeOff, .pageControlsOff:
@@ -407,9 +440,21 @@ enum DemoScene: String, CaseIterable {
           Conversation(
             id: live, start: DemoScene.at(17, 30), bookmarks: [DemoScene.at(17, 36)]),
           c(17, 21, seconds: 287, id: latest, submission: transcribing),
-          c(
-            11, 30, seconds: 2892, id: morning, marks: [(11, 42), (12, 5)], submission: transcribed),
+          {
+            // Cut at 11:51 for a minute: the server folded that minute from the memory in.
+            var morning = c(
+              11, 30, seconds: 2892, id: morning, marks: [(11, 42), (12, 5)],
+              submission: transcribed)
+            morning.offlineSeconds = 64
+            return morning
+          }(),
           c(9, 4, seconds: 2586),
+          {
+            // Recorded in the pendant's memory away from the phone, sent when it came back.
+            var off = c(14, 2, seconds: 960)
+            off.origin = .offline
+            return off
+          }(),
           c(18, 40, seconds: 552, day: 25),
           c(15, 12, seconds: 1331, id: cut, day: 25, status: .interrupted),
           c(10, 15, seconds: 4335, day: 25, marks: [(10, 48)]),

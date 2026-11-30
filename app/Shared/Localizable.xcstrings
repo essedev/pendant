@@ -30,6 +30,16 @@
         }
       }
     },
+    "%@ in %lld pieces. %@" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in %lld pezzi. %@"
+          }
+        }
+      }
+    },
     "%@ isn’t responding" : {
       "localizations" : {
         "it" : {
@@ -40,12 +50,32 @@
         }
       }
     },
+    "%@ of %@" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ di %@"
+          }
+        }
+      }
+    },
     "%@ queued" : {
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ in coda"
+          }
+        }
+      }
+    },
+    "%@ recorded when the app wasn’t there" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ registrati quando l’app non c’era"
           }
         }
       }
@@ -250,16 +280,6 @@
         }
       }
     },
-    "%llu packets" : {
-      "localizations" : {
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%llu pacchetti"
-          }
-        }
-      }
-    },
     "1 speaker" : {
       "localizations" : {
         "it" : {
@@ -410,6 +430,16 @@
         }
       }
     },
+    "Also while recording" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anche mentre registra"
+          }
+        }
+      }
+    },
     "Always off" : {
       "localizations" : {
         "it" : {
@@ -490,12 +520,12 @@
         }
       }
     },
-    "Away from the phone the pendant records to its own memory. For now the app doesn’t download it: it keeps it or clears it." : {
+    "Away from the phone the pendant records to its memory. When it’s back, the app downloads it, sends what you recorded while recording, at its real time, and deletes the rest from the pendant only once the server has it." : {
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lontano dal telefono il ciondolo registra nella sua memoria. Per ora l’app non la scarica: la tiene o la svuota."
+            "value" : "Lontano dal telefono il ciondolo registra nella sua memoria. Quando torna vicino, l’app la scarica, manda al server quello che hai registrato mentre registravi, con la sua ora vera, e la libera nel ciondolo solo quando il server l’ha ricevuto."
           }
         }
       }
@@ -870,6 +900,16 @@
         }
       }
     },
+    "Delete" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancella"
+          }
+        }
+      }
+    },
     "Delete conversation" : {
       "localizations" : {
         "it" : {
@@ -890,12 +930,32 @@
         }
       }
     },
+    "Delete it" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancellalo"
+          }
+        }
+      }
+    },
     "Delete the conversation from %@?" : {
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminare la conversazione delle %@?"
+          }
+        }
+      }
+    },
+    "Deleted, recorded in pause" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancellato, registrato in pausa"
           }
         }
       }
@@ -1006,6 +1066,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Doppio tocco"
+          }
+        }
+      }
+    },
+    "Download" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarica"
+          }
+        }
+      }
+    },
+    "Download now" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarica adesso"
+          }
+        }
+      }
+    },
+    "Downloading" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarico"
+          }
+        }
+      }
+    },
+    "Downloading also takes the pendant’s radio: while recording, the live audio could lose pieces. Off, the app downloads when you pause." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scaricare occupa anche la radio del ciondolo: mentre registra, l’audio in diretta potrebbe perdere pezzi. Spento, l’app scarica quando metti in pausa."
+          }
+        }
+      }
+    },
+    "Downloading the pendant’s memory" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarico la memoria del ciondolo"
+          }
+        }
+      }
+    },
+    "Downloading, %lld%%" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarico, %lld%%"
           }
         }
       }
@@ -1172,6 +1292,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dalle %1$@ alle %2$@"
+          }
+        }
+      }
+    },
+    "From the memory" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalla memoria"
+          }
+        }
+      }
+    },
+    "From the pendant’s memory" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalla memoria del ciondolo"
           }
         }
       }
@@ -1352,16 +1492,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se il server le manda, le trascrizioni si leggono nella pagina della conversazione, con i parlatori quando il server li distingue. Restano sul telefono finché resta la conversazione."
-          }
-        }
-      }
-    },
-    "In memory" : {
-      "localizations" : {
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In memoria"
           }
         }
       }
@@ -1646,6 +1776,16 @@
         }
       }
     },
+    "Last sent" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimo invio"
+          }
+        }
+      }
+    },
     "Leave it in the pendant" : {
       "localizations" : {
         "it" : {
@@ -1846,6 +1986,16 @@
         }
       }
     },
+    "Memory in use" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria usata"
+          }
+        }
+      }
+    },
     "Microphone" : {
       "localizations" : {
         "it" : {
@@ -2002,16 +2152,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non consentite"
-          }
-        }
-      }
-    },
-    "Not available yet: it needs an update of the server and the app" : {
-      "localizations" : {
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non ancora disponibile: serve un aggiornamento del server e dell’app"
           }
         }
       }
@@ -2192,6 +2332,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sul ciondolo"
+          }
+        }
+      }
+    },
+    "On the phone" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sul telefono"
           }
         }
       }
@@ -2656,6 +2806,16 @@
         }
       }
     },
+    "Piece %lld of %lld" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pezzo %lld di %lld"
+          }
+        }
+      }
+    },
     "Ping during silence" : {
       "localizations" : {
         "it" : {
@@ -2856,6 +3016,26 @@
         }
       }
     },
+    "Recorded" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrata"
+          }
+        }
+      }
+    },
+    "Recorded in pause" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrato in pausa"
+          }
+        }
+      }
+    },
     "Recorded today, in %lld conversations." : {
       "localizations" : {
         "en" : {
@@ -2892,6 +3072,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Recorded when the app wasn’t there" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrato quando l’app non c’era"
           }
         }
       }
@@ -3042,6 +3232,16 @@
         }
       }
     },
+    "Send" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia"
+          }
+        }
+      }
+    },
     "Send to the server" : {
       "localizations" : {
         "it" : {
@@ -3062,12 +3262,32 @@
         }
       }
     },
+    "Sending the pendant’s memory to the server" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio al server la memoria del ciondolo"
+          }
+        }
+      }
+    },
     "Sending while you talk" : {
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "In invio mentre parli"
+          }
+        }
+      }
+    },
+    "Sending, %lld of %lld" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invio, %lld di %lld"
           }
         }
       }
@@ -3088,6 +3308,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inviata alle %@"
+          }
+        }
+      }
+    },
+    "Sent from the pendant’s memory" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviata dalla memoria del ciondolo"
           }
         }
       }
@@ -3472,6 +3702,16 @@
         }
       }
     },
+    "The app doesn’t know whether it was recording or paused at that time." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non sa se a quell’ora stava registrando o era in pausa."
+          }
+        }
+      }
+    },
     "The app sends the audio to any server that speaks this protocol. The token travels in the request header, never in the address." : {
       "localizations" : {
         "it" : {
@@ -3578,6 +3818,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’audio letto finisce in un file accanto al log e non resta più nel ciondolo."
+          }
+        }
+      }
+    },
+    "The audio stays in the pendant: when the memory is full, the oldest is overwritten." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio resta nel ciondolo: quando la memoria è piena, il più vecchio viene sovrascritto."
           }
         }
       }
@@ -3714,6 +3964,16 @@
         }
       }
     },
+    "The pendant has it in its memory, but the app doesn’t know whether it was recording or paused." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ciondolo lo ha nella memoria, ma l’app non sa se stava registrando o era in pausa."
+          }
+        }
+      }
+    },
     "The pendant hasn’t answered for %lld seconds. I keep trying on my own; meanwhile check these things." : {
       "localizations" : {
         "en" : {
@@ -3804,12 +4064,42 @@
         }
       }
     },
+    "The pendant recorded it in its memory away from the phone; the app sent it when the pendant came back." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ciondolo l’ha registrata nella sua memoria lontano dal telefono; l’app l’ha inviata quando è tornato vicino."
+          }
+        }
+      }
+    },
     "The pendant sends the audio to the phone over Bluetooth, even when the app is closed. At the next step iOS asks for permission: choose Allow." : {
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il ciondolo manda l’audio al telefono via Bluetooth, anche quando l’app è chiusa. Al prossimo passo iOS chiede il permesso: scegli Consenti."
+          }
+        }
+      }
+    },
+    "The pendant’s memory is cleared at every connection: what it recorded away is lost." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La memoria del ciondolo si svuota a ogni collegamento: quello che ha registrato lontano si perde."
+          }
+        }
+      }
+    },
+    "The pendant’s memory waits on the phone" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La memoria del ciondolo aspetta sul telefono"
           }
         }
       }
@@ -3926,6 +4216,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il server non permette di eliminarla da qui: la tolgo da questo telefono, sul server resta. Dal server si elimina lì."
+          }
+        }
+      }
+    },
+    "The server doesn’t take offline audio yet: it stays in the pendant until it does." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server non riceve ancora l’audio offline: resta nel ciondolo finché non lo fa."
           }
         }
       }
@@ -4216,6 +4516,26 @@
         }
       }
     },
+    "To download" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da scaricare"
+          }
+        }
+      }
+    },
+    "To send" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da inviare"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "it" : {
@@ -4396,6 +4716,16 @@
         }
       }
     },
+    "What you recorded while recording; what was in pause is deleted" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quello che hai registrato mentre registravi; quello in pausa viene cancellato"
+          }
+        }
+      }
+    },
     "When" : {
       "localizations" : {
         "it" : {
@@ -4542,6 +4872,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A ogni avviso"
+          }
+        }
+      }
+    },
+    "With firmware 3.0.21 the pendant records to its memory even when the app is paused: that audio never reaches the server." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Col firmware 3.0.21 il ciondolo registra nella sua memoria anche quando l’app è in pausa: quell’audio non arriva mai al server."
           }
         }
       }
@@ -4716,12 +5056,32 @@
         }
       }
     },
+    "in the pendant’s memory" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nella memoria del ciondolo"
+          }
+        }
+      }
+    },
     "marked moment" : {
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "momento segnato"
+          }
+        }
+      }
+    },
+    "never" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mai"
           }
         }
       }
@@ -4969,6 +5329,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "fino alle %@"
+          }
+        }
+      }
+    },
+    "until %@ · from the memory" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fino alle %@ · dalla memoria"
+          }
+        }
+      }
+    },
+    "–" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "–"
           }
         }
       }

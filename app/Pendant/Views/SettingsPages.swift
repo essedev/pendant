@@ -163,40 +163,6 @@ struct GesturesPage: View {
   }
 }
 
-/// Audio offline: what to do with the pendant's memory.
-struct OfflinePage: View {
-  @Environment(AppModel.self) private var model
-
-  var body: some View {
-    @Bindable var model = model
-    let d = model.device
-    ScrollView {
-      VStack(spacing: 0) {
-        CellGroup(
-          footer:
-            "Away from the phone the pendant records to its own memory. For now the app doesn’t download it: it keeps it or clears it."
-        ) {
-          PickerRow(
-            label: "When it’s back nearby", title: "When the pendant is back nearby",
-            choices: Choices.offline, selection: $model.config.offlinePolicy)
-        }
-        CellGroup(
-          header: "In the pendant now",
-          footer: d.connected ? nil : "Shown when the pendant is connected."
-        ) {
-          Row(
-            "In memory",
-            value: d.connected
-              ? d.pendingPackets.map { "\($0) packets" } ?? .verbatim("?") : .verbatim("?"))
-        }
-      }
-      .padding(.top, 8)
-      .padding(.bottom, 32)
-    }
-    .page("Offline audio")
-  }
-}
-
 /// Notifiche: one group per kind.
 struct NotificationsPage: View {
   @Environment(AppModel.self) private var model

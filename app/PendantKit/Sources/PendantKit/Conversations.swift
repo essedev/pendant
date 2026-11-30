@@ -26,9 +26,24 @@ public struct Conversation: Codable, Equatable, Sendable, Identifiable {
   public var status: Status
   /// Moments marked during the conversation.
   public var bookmarks: [Date]
+  /// Where its audio came from; nil is the live stream.
+  public var origin: Origin?
+  /// Seconds of offline audio the server folded into it, from the pendant's memory.
+  public var offlineSeconds: Double?
   /// The server's submission for it, with the transcript once done; nil when the server
   /// announced none (a server without submissions, or a conversation from before them).
   public var submission: Submission?
+
+  /// Where a conversation's audio came from.
+  public enum Origin: String, Codable, Sendable {
+    /// Streamed while the pendant was near the phone.
+    case live
+    /// Recorded in the pendant's memory while away, sent later.
+    case offline
+  }
+
+  /// Whether it was recorded in the pendant's memory.
+  public var isOffline: Bool { origin == .offline }
 
   /// A conversation starting now.
   public init(
@@ -156,6 +171,33 @@ public struct ConversationLog: Codable, Equatable, Sendable {
   public mutating func setSubmission(_ submission: Submission, of id: UUID) {
     guard let i = conversations.firstIndex(where: { $0.id == id }) else { return }
     conversations[i].submission = submission
+  }
+
+  /// Adds a conversation recorded in the pendant's memory, in its place by time.
+  @discardableResult
+  public mutating func addOffline(start: Date, end: Date, submission: Submission?) -> UUID {
+    var c = Conversation(start: start, end: end, status: .sent, submission: submission)
+    c.origin = .offline
+    conversations.append(c)
+    conversations.sort { $0.start > $1.start }
+    return c.id
+  }
+
+  /// Records offline audio the server folded into the conversation with `submissionID`;
+  /// false when no conversation has it.
+  @discardableResult
+  public mutating func addOfflineSeconds(_ seconds: Double, toSubmission submissionID: String)
+    -> Bool
+  {
+    guard let i = conversations.firstIndex(where: { $0.submission?.id == submissionID }) else {
+      return false
+    }
+    conversations[i].offlineSeconds = (conversations[i].offlineSeconds ?? 0) + seconds
+    // Folded in again, the transcript changes: read it again from the start.
+    if let op = conversations[i].submission {
+      conversations[i].submission = Submission(id: op.id, url: op.url, expiresAt: op.expiresAt)
+    }
+    return true
   }
 
   /// Removes a closed conversation from this phone; the live one stays. Returns whether it did.

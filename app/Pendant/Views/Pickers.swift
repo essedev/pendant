@@ -216,8 +216,7 @@ enum Choices {
   static let offline: [Choice<OfflinePolicy>] = [
     Choice(
       value: .send, label: "Send to the server",
-      subtitle: "Not available yet: it needs an update of the server and the app",
-      disabled: true),
+      subtitle: "What you recorded while recording; what was in pause is deleted"),
     Choice(
       value: .clear, label: "Clear the memory",
       subtitle: "Discards the audio recorded away from the phone"),

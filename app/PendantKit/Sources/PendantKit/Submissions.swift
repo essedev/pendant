@@ -215,8 +215,12 @@ public enum ServerMessage: Equatable, Sendable {
       guard let version = object["protocol"] as? Int else { return nil }
       let features = (object["features"] as? [String]) ?? []
       let grace = (object["resume_grace"] as? NSNumber)?.doubleValue
+      let offlineURL = (object["offline_url"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+      let offlineMax = (object["offline_max_seconds"] as? NSNumber)?.doubleValue
       return .hello(
-        ServerInfo(protocolVersion: version, features: Set(features), resumeGrace: grace))
+        ServerInfo(
+          protocolVersion: version, features: Set(features), resumeGrace: grace,
+          offlineURL: offlineURL, offlineMaxSeconds: offlineMax))
     case "Submission":
       guard let id = object["id"] as? String, !id.isEmpty else { return nil }
       let url = (object["url"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -240,6 +244,8 @@ public struct ServerInfo: Codable, Equatable, Sendable {
     case delete
     /// Uses the bookmarks of the conversation.
     case mark
+    /// Receives the audio recorded in the pendant's memory, uploaded with POST.
+    case offline
   }
 
   /// The version of the protocol, nil for the base one.
@@ -248,12 +254,24 @@ public struct ServerInfo: Codable, Equatable, Sendable {
   public var features: Set<String>
   /// Seconds within which the server resumes an interrupted session, when it says.
   public var resumeGrace: Double?
+  /// Where offline audio is uploaded, when the server says.
+  public var offlineURL: String?
+  /// The longest piece of offline audio the server takes, in seconds.
+  public var offlineMaxSeconds: Double?
 
-  public init(protocolVersion: Int?, features: Set<String> = [], resumeGrace: Double? = nil) {
+  public init(
+    protocolVersion: Int?, features: Set<String> = [], resumeGrace: Double? = nil,
+    offlineURL: String? = nil, offlineMaxSeconds: Double? = nil
+  ) {
     self.protocolVersion = protocolVersion
     self.features = features
     self.resumeGrace = resumeGrace
+    self.offlineURL = offlineURL
+    self.offlineMaxSeconds = offlineMaxSeconds
   }
+
+  /// The path of the offline upload when the server gives none.
+  public static let defaultOfflinePath = "/api/audio-stream/offline"
 
   /// The base protocol: no `Hello` heard.
   public static let base = ServerInfo(protocolVersion: nil)
@@ -263,8 +281,9 @@ public struct ServerInfo: Codable, Equatable, Sendable {
 }
 
 /// The ISO 8601 dates of the protocol, with or without fractions of a second.
-enum ISODate {
-  static func parse(_ text: String) -> Date? {
+public enum ISODate {
+  /// The date in `text`, nil when it is not one.
+  public static func parse(_ text: String) -> Date? {
     let f = ISO8601DateFormatter()
     f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     if let date = f.date(from: text) { return date }

@@ -284,3 +284,16 @@ variant A). A transcript of plain text has no times and no timeline. Rejected th
 inside the conversation page (it buried bookmarks and deletion), a strip on top (B: a band of
 height on every screen) and bookmarks as the only way to move (C).
 
+## 2026-11-30 Offline audio from the pendant's memory
+
+With firmware 3.0.21 the pendant writes to its memory only when away from the phone, so
+offline audio never repeats the live stream: duplicates can only come from sending a piece
+twice, and the server drops them by an idempotency key (pendant, time, `seq` range), not by
+content. The app judges each piece by what it was doing when the pendant left: recording,
+it sends it (the first piece inside the interrupted conversation, the rest as new ones);
+paused, it deletes it, since the audio was never meant to be recorded; not known, it asks.
+Pieces go up as Ogg Opus over HTTP with their real time and the spans between silences, and
+come back as a Submission. Rejected sending everything (it would transcribe what was said in
+pause), sending over the live WebSocket (PCM, no per-piece confirmation), content-based
+deduplication (not needed) and a separate conversation for every piece of an interruption.
+

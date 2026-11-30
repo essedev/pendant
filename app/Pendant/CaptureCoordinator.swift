@@ -13,6 +13,10 @@ final class CaptureCoordinator {
   private(set) var droppedFrames = 0
   /// The conversations seen by this phone, saved on disk.
   private(set) var conversations: ConversationLog
+  /// What the app was doing each time the pendant went away: it decides the offline audio.
+  private(set) var away: AwayLog
+  /// Called when recording starts or stops.
+  var onRecordingChanged: ((Bool) -> Void)?
   /// Called when an submission was announced or a conversation closed: a read may be due.
   var onSubmissionsChanged: (() -> Void)?
   /// The input level in dBFS, measured only while `meterEnabled`.
@@ -63,6 +67,10 @@ final class CaptureCoordinator {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir.appending(path: "conversations.json")
   }()
+  private static let awayFile: URL = {
+    let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    return dir.appending(path: "away.json")
+  }()
   /// Seconds between two level readings: about six a second.
   private static let meterInterval = 0.16
 
@@ -90,6 +98,12 @@ final class CaptureCoordinator {
     }
     saved.prune(now: Date())
     self.conversations = saved
+    var away =
+      (try? Data(contentsOf: Self.awayFile)).flatMap {
+        try? JSONDecoder().decode(AwayLog.self, from: $0)
+      } ?? AwayLog()
+    away.prune(now: Date())
+    self.away = away
     self.uplink = StreamUplink(config: config, log: log, notifier: notifier)
     uplink.onDrained = { [weak self] in self?.markQueuedAsSent() }
     uplink.onSubmission = { [weak self] id, url, expiresAt in
@@ -120,6 +134,30 @@ final class CaptureCoordinator {
   func setSubmission(_ submission: Submission, of id: UUID) {
     conversations.setSubmission(submission, of: id)
     save()
+  }
+
+  /// Adds a conversation recorded in the pendant's memory.
+  func addOfflineConversation(start: Date, end: Date, submission: Submission?) {
+    conversations.addOffline(start: start, end: end, submission: submission)
+    save()
+    onSubmissionsChanged?()
+  }
+
+  /// Records offline audio the server folded into a conversation; false when none has it.
+  @discardableResult
+  func addOfflineSeconds(_ seconds: Double, toSubmission id: String) -> Bool {
+    guard conversations.addOfflineSeconds(seconds, toSubmission: id) else { return false }
+    save()
+    onSubmissionsChanged?()
+    return true
+  }
+
+  private func saveAway() {
+    do {
+      try JSONEncoder().encode(away).write(to: Self.awayFile, options: .atomic)
+    } catch {
+      log.record("awaySaveFailed", error.localizedDescription)
+    }
   }
 
   /// Removes a closed conversation from this phone.
@@ -205,7 +243,18 @@ final class CaptureCoordinator {
 
   private func deviceReadyChanged(_ ready: Bool) {
     assembler.reset()
-    apply(controller.deviceConnectionChanged(ready, at: Date(), config: config))
+    // What the app was doing when the pendant left decides the audio it records meanwhile.
+    let now = Date()
+    if ready {
+      away.came(at: now)
+    } else {
+      let live = conversations.live
+      away.left(
+        at: now, recording: controller.recording, conversation: live?.id,
+        submission: live?.submission?.id)
+    }
+    saveAway()
+    apply(controller.deviceConnectionChanged(ready, at: now, config: config))
     if ready {
       notifier.cancel(.pendantDisconnected)
       applyLed()
@@ -294,6 +343,7 @@ final class CaptureCoordinator {
         pausedSince = paused ? since ?? Date() : nil
         UserDefaults.standard.set(pausedSince, forKey: Self.pausedSinceKey)
         log.record("capture", paused ? "paused" : "resumed")
+        onRecordingChanged?(!paused)
         applyLed()
         applyAudioWanted()
       case .bookmark:

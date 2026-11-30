@@ -130,6 +130,33 @@ private func packet(_ seq: UInt64, _ seconds: Double, frames: Int = 5) -> Stored
     #expect(pieces[1].seqFirst == 4)
   }
 
+  @Test func addsOfflineConversationsAndFoldsAudioIntoOthers() {
+    var log = ConversationLog()
+    log.begin(at: t0)
+    _ = log.attach(submissionID: "live", url: nil)
+    log.end(at: t0.addingTimeInterval(300), status: .interrupted)
+    let id = log.addOffline(
+      start: t0.addingTimeInterval(1000), end: t0.addingTimeInterval(1200),
+      submission: Submission(id: "off", url: nil))
+    #expect(log.conversations.first?.id == id && log.conversations.first?.isOffline == true)
+    let folded = log.addOfflineSeconds(42, toSubmission: "live")
+    #expect(folded)
+    #expect(log.conversations.last?.offlineSeconds == 42)
+    let missing = log.addOfflineSeconds(1, toSubmission: "nope")
+    #expect(!missing)
+  }
+
+  @Test func readsTheOfflineAdditionInTheHello() {
+    let hello = ServerMessage.parse(
+      #"{"type":"Hello","protocol":1,"features":["offline"],"offline_url":"/up","offline_max_seconds":900}"#
+    )
+    guard case .hello(let info)? = hello else {
+      Issue.record("no hello")
+      return
+    }
+    #expect(info.supports(.offline) && info.offlineURL == "/up" && info.offlineMaxSeconds == 900)
+  }
+
   @Test func writesAnOggOpusFile() {
     let frames = (0..<120).map { i in
       Data([0xF8, 0xFF, 0xFE] + [UInt8](repeating: UInt8(i), count: i % 7))

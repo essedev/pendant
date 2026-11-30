@@ -70,6 +70,8 @@ final class AppModel {
   let capture: CaptureCoordinator
   /// Reads the transcripts of the closed conversations from the server, and deletes them.
   private let transcripts: SubmissionClient
+  /// Brings the audio recorded in the pendant's memory to the server.
+  let offline: OfflineSync
   /// What the server said about itself the last time a stream opened; base until a `Hello`.
   private(set) var serverInfo: ServerInfo
   let notifier = Notifier()
@@ -110,6 +112,7 @@ final class AppModel {
   private var lastPowerLog = Date()
 
   private static let serverInfoKey = "pendant.serverInfo"
+  private static let offlineSendKey = "pendant.offlineSendMigrated"
   private static let configKey = "pendant.configuration"
   private static let onboardedKey = "pendant.onboarded"
   private static let firmwareDismissedKey = "pendant.firmwareNoticeDismissed"
@@ -136,6 +139,12 @@ final class AppModel {
       config.displayStyle = display
       config.accentStyle = accent
     }
+    // Before M9 "Send" could not be chosen, so a saved "Leave it" was the old default, not a
+    // choice: once, it becomes Send.
+    if demo == nil, !UserDefaults.standard.bool(forKey: Self.offlineSendKey) {
+      if config.offlinePolicy == .keep { config.offlinePolicy = .send }
+      UserDefaults.standard.set(true, forKey: Self.offlineSendKey)
+    }
     self.config = config
     ThemeSelection.set(display: config.displayStyle, accent: config.accentStyle)
     let log = ProbeLog(screenLimit: config.logScreenEntries)
@@ -149,6 +158,7 @@ final class AppModel {
     self.link = link
     capture = CaptureCoordinator(link: link, config: config, log: log, notifier: notifier)
     transcripts = SubmissionClient(capture: capture, log: log)
+    offline = OfflineSync(link: link, capture: capture, log: log) { AppModel.shared.serverInfo }
     serverInfo =
       UserDefaults.standard.data(forKey: Self.serverInfoKey).flatMap {
         try? JSONDecoder().decode(ServerInfo.self, from: $0)
@@ -416,7 +426,13 @@ final class AppModel {
     capture.onSubmissionsChanged = { [weak self] in self?.transcripts.poke() }
     capture.uplink.onHello = { [weak self] info in self?.serverIntroduced(info) }
     link.onBattery = { [weak self] level in self?.battery(level) }
-    link.onRingInfo = { [weak self] info in self?.ringInfo(info) }
+    link.onRingInfo = { [weak self] info in
+      self?.ringInfo(info)
+      self?.offline.poke()
+    }
+    capture.onRecordingChanged = { [weak self] recording in
+      self?.offline.recordingChanged(recording)
+    }
   }
 
   /// The server's `Hello`: kept for the screens, and its grace replaces the copy in the
@@ -429,6 +445,43 @@ final class AppModel {
       }
     }
     if let grace = info.resumeGrace, grace != config.resumeGrace { config.resumeGrace = grace }
+    offline.poke()
+  }
+
+  /// The offline audio now, for the screens.
+  var offlineStatus: OfflineStatus {
+    if let demo { return demo.offlineStatus }
+    var s = OfflineStatus(serverTakesOffline: offline.serverTakesOffline)
+    s.activity = offline.activity
+    if link.ready, let info = link.ringInfo {
+      s.inPendant = Double(info.pendingPackets) * StoredPackets.packetSeconds
+    }
+    if link.ready, let st = link.storageStatus {
+      let total = Double(st.usedBytes) + Double(st.freeBytes)
+      if total > 0 { s.memoryUsed = Double(st.usedBytes) / total }
+    }
+    s.toSend = offline.pieces.filter { $0.state == .pending }
+    s.asking = offline.pieces.filter { $0.state == .asking }
+    s.problem = offline.problem
+    s.lastSync = offline.lastSync
+    s.deletedSeconds = offline.deletedSeconds
+    return s
+  }
+
+  /// Downloads the pendant's memory now.
+  func readOfflineNow() {
+    if demo == nil { offline.readNow() }
+  }
+
+  /// Sends or deletes pieces the app could not judge.
+  func decideOffline(_ ids: [UUID], send: Bool) {
+    guard demo == nil else { return }
+    for id in ids { offline.decide(id, send: send) }
+  }
+
+  /// Tries the waiting uploads again.
+  func retryOffline() {
+    if demo == nil { offline.poke() }
   }
 
   /// Whether some transcript is kept on this phone.
@@ -472,7 +525,10 @@ final class AppModel {
   /// The app came to the foreground.
   func becameActive() {
     activities.retry()
-    if demo == nil { transcripts.poke() }
+    if demo == nil {
+      transcripts.poke()
+      offline.poke()
+    }
     Task { await refreshNotificationStatus() }
   }
 

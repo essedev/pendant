@@ -69,6 +69,16 @@ final class DeviceLink: NSObject {
   var onChargingChanged: ((Bool) -> Void)?
   /// Called with the ring pointers each time the pendant reports them.
   var onRingInfo: ((Storage.Info) -> Void)?
+  /// Called with each piece of bytes of a read started with `readStorage`.
+  var onStorageData: ((Data) -> Void)?
+  /// Called when that read ends: true when the pendant sent all it was asked, false when it
+  /// stopped or the pendant went away.
+  var onStorageReadEnd: ((Bool) -> Void)?
+  /// A read for `onStorageData` is running.
+  private(set) var storageReading = false
+
+  /// The pendant's id on this phone, for the server to tell pendants apart.
+  var pendantID: String? { UserDefaults.standard.string(forKey: Self.savedPeripheralKey) }
   /// Called when the characteristics a setting writes become available.
   var onSettingsAvailable: (() -> Void)?
 
@@ -184,6 +194,27 @@ final class DeviceLink: NSObject {
     write(Storage.Command.read(from: info.readSeq), to: OmiGatt.Storage.control)
   }
 
+  /// Reads `count` packets of the memory from `start`, handing the bytes to `onStorageData`.
+  func readStorage(from start: UInt64, count: UInt32) {
+    guard ready, ringRead == nil, !storageReading else { return }
+    storageReading = true
+    log.record("storageRead", "from \(start), \(count) packets")
+    write(Storage.Command.read(from: start, count: count), to: OmiGatt.Storage.control)
+  }
+
+  /// Stops a running read.
+  func stopStorageRead() {
+    guard storageReading else { return }
+    write(Storage.Command.stop, to: OmiGatt.Storage.control)
+    log.record("storageReadStop")
+  }
+
+  /// Moves the memory's read pointer: what is before it may be overwritten.
+  func advanceStorage(to seq: UInt64) {
+    write(Storage.Command.advance(to: seq), to: OmiGatt.Storage.control)
+    log.record("storageAdvance", "\(seq)")
+  }
+
   /// Vibrates the pendant.
   func vibrate(_ length: Vibration) {
     write(DeviceCommand.vibrate(length), to: OmiGatt.Haptic.trigger)
@@ -294,6 +325,10 @@ final class DeviceLink: NSObject {
     ringInfo = nil
     ledLevel = nil
     finishRingRead(reason: "disconnected")
+    if storageReading {
+      storageReading = false
+      onStorageReadEnd?(false)
+    }
   }
 
   // MARK: Reads, writes, notifications
@@ -421,10 +456,18 @@ final class DeviceLink: NSObject {
       ringRead?.expectedPackets = packets
       log.record("ringReadBegin", "start \(start), packets \(packets)")
     case .data(let bytes):
-      ringRead?.bytes += bytes.count
-      try? ringFile?.write(contentsOf: bytes)
+      if storageReading {
+        onStorageData?(bytes)
+      } else {
+        ringRead?.bytes += bytes.count
+        try? ringFile?.write(contentsOf: bytes)
+      }
     case .done(let code, let next):
       log.record("ringReadDone", "\(code), next \(next)")
+      if storageReading {
+        storageReading = false
+        onStorageReadEnd?(code == .ok)
+      }
       finishRingRead(reason: "done")
       requestRingInfo()
     case .ack(let code):
