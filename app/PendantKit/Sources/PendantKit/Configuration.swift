@@ -43,7 +43,8 @@ public enum AppAppearance: String, Codable, Sendable, CaseIterable {
 
 /// What to do with the audio the pendant recorded away from the phone, when it comes back.
 public enum OfflinePolicy: String, Codable, Sendable, CaseIterable {
-  /// Send it to the server with its real time, then free the memory (needs the server side, M9).
+  /// Download it, send what was recorded while recording with its real time, delete what was
+  /// recorded in pause; only to a server that declares `offline`, otherwise it stays.
   case send
   /// Reset the pendant's memory.
   case clear
@@ -95,6 +96,14 @@ public struct Configuration: Codable, Equatable, Sendable {
   public var reconnectMaxDelay: Double
   /// Seconds of audio kept while the server is unreachable; older audio is dropped past it.
   public var spoolSeconds: Double
+  /// Delete the offline audio recorded while the app was paused instead of asking.
+  public var offlineDropPaused: Bool
+  /// Download the memory also while recording, when the radio carries the live audio too.
+  public var offlineReadWhileRecording: Bool
+  /// Seconds of silence after which offline audio starts a new piece, so a new conversation.
+  public var offlinePieceGap: Double
+  /// Longest piece of offline audio sent at once, in seconds.
+  public var offlinePieceMax: Double
   /// Receive the transcripts the server announces and keep them with the conversations on the
   /// phone. Off, the app reads nothing back and forgets the transcripts it has.
   public var transcripts: Bool
@@ -178,10 +187,14 @@ public struct Configuration: Codable, Equatable, Sendable {
     resumeVibration = .medium
     ledPolicy = .followRecording
     ledBrightness = 50
-    offlinePolicy = .keep
+    offlinePolicy = .send
     pingInterval = 20
     reconnectMaxDelay = 30
     spoolSeconds = 1800
+    offlineDropPaused = true
+    offlineReadWhileRecording = false
+    offlinePieceGap = 300
+    offlinePieceMax = 1800
     transcripts = true
     transcriptCheckFirst = 60
     transcriptCheckMax = 900
@@ -272,6 +285,10 @@ public struct Configuration: Codable, Equatable, Sendable {
     pingInterval = number(.pingInterval, d.pingInterval, 5...90)
     reconnectMaxDelay = number(.reconnectMaxDelay, d.reconnectMaxDelay, 1...300)
     spoolSeconds = number(.spoolSeconds, d.spoolSeconds, 60...14400)
+    offlineDropPaused = value(.offlineDropPaused, d.offlineDropPaused)
+    offlineReadWhileRecording = value(.offlineReadWhileRecording, d.offlineReadWhileRecording)
+    offlinePieceGap = number(.offlinePieceGap, d.offlinePieceGap, 30...3600)
+    offlinePieceMax = number(.offlinePieceMax, d.offlinePieceMax, 60...7200)
     transcripts = value(.transcripts, d.transcripts)
     transcriptCheckFirst = number(.transcriptCheckFirst, d.transcriptCheckFirst, 10...3600)
     transcriptCheckMax = number(.transcriptCheckMax, d.transcriptCheckMax, 60...7200)
@@ -326,6 +343,10 @@ public struct Configuration: Codable, Equatable, Sendable {
     try c.encode(pingInterval, forKey: .pingInterval)
     try c.encode(reconnectMaxDelay, forKey: .reconnectMaxDelay)
     try c.encode(spoolSeconds, forKey: .spoolSeconds)
+    try c.encode(offlineDropPaused, forKey: .offlineDropPaused)
+    try c.encode(offlineReadWhileRecording, forKey: .offlineReadWhileRecording)
+    try c.encode(offlinePieceGap, forKey: .offlinePieceGap)
+    try c.encode(offlinePieceMax, forKey: .offlinePieceMax)
     try c.encode(transcripts, forKey: .transcripts)
     try c.encode(transcriptCheckFirst, forKey: .transcriptCheckFirst)
     try c.encode(transcriptCheckMax, forKey: .transcriptCheckMax)
@@ -368,6 +389,7 @@ public struct Configuration: Codable, Equatable, Sendable {
       liveActivityPauseEnd, liveActivityAlways
     case resumeGrace, pendantName, appearance, displayStyle, accentStyle
     case transcripts, transcriptCheckFirst, transcriptCheckMax, transcriptGiveUp, deleteWaitMax
+    case offlineDropPaused, offlineReadWhileRecording, offlinePieceGap, offlinePieceMax
     case probeTimeout, searchPatience, linkPatience
   }
 }
