@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="it">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Concept H - Trascrizione</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" rel="stylesheet" />
+		<!--
+			Concept H: come si legge la trascrizione di una conversazione. Nella pagina della
+			conversazione un'anteprima, poi una pagina dedicata con ricerca e un modo di muoversi nel
+			tempo.
+			Tasti: x a b c per la variante, t tema, p nasconde la barra. Ogni variante mostra tre
+			telefoni: la pagina della conversazione, la trascrizione, la trascrizione con una ricerca.
+			Nei telefoni si scorre; il campo di ricerca, le frecce, la timeline e i segnalibri
+			funzionano.
+
+			Il problema. Oggi la trascrizione intera sta dentro la pagina della conversazione
+			(TodayView.swift, TranscriptSection): per una conversazione di 48 minuti sono decine di
+			paragrafi, e segnalibri, invio ed Elimina finiscono in fondo. Non si cerca, non si sa a che
+			ora è stata detta una frase, e i segnalibri (le uniche cose segnate a mano) non portano da
+			nessuna parte.
+
+			Comune ad A, B e C:
+			- Nella conversazione: la cella Trascrizione mostra persone, parole e lingua, i primi
+			  paragrafi sfumati, e "Leggi tutta" che apre la pagina dedicata.
+			- Nella pagina dedicata: un paragrafo per intervento con l'ora vera a margine (11:42, non
+			  "a 12 minuti"), i segnalibri come righe nel punto in cui sono stati segnati, la ricerca
+			  in alto con i risultati evidenziati, "3 di 12" e le frecce, Copia e Condividi.
+
+			X  oggi: tutta la trascrizione dentro la pagina della conversazione.
+			A  Timeline a lato: una barra verticale sul bordo destro, lunga quanto la conversazione,
+			   con un segno per intervento colorato per persona, le tacche dei segnalibri e dei
+			   risultati; si tocca o si trascina per saltare. Scommessa: muoversi nel tempo come in
+			   Foto, senza perdere spazio per il testo.
+			B  Striscia in alto: la stessa idea in orizzontale, fissa sotto la ricerca, con la forma
+			   del nastro del display (48 tacche). Scommessa: un solo linguaggio per il tempo in tutta
+			   l'app, anche se ruba altezza.
+			C  Ore e segnalibri: niente timeline; l'ora a margine basta, e i segnalibri sono pulsanti
+			   in cima per saltare. Scommessa: il testo è il contenuto, la navigazione la danno ricerca
+			   e segnalibri.
+
+			Mappatura sul codice di oggi (fattibilità, non piano).
+			- I segmenti hanno inizio e fine (contratto Submission, Nexus #166): l'ora a margine è
+			  start della conversazione più start del segmento. Una trascrizione di solo testo non ha
+			  ore né timeline: resta il testo con la ricerca.
+			- I segnalibri sono già sul telefono (Conversation.bookmarks).
+			- La ricerca nativa (.searchable) vuole la barra di navigazione di sistema, che le pagine
+			  nascondono (PageChrome): il campo qui è disegnato nella barra nostra, sotto il titolo.
+			- Lo scorrimento a un'ora è ScrollViewReader con un id per paragrafo; la timeline di A è
+			  una vista sovrapposta con un DragGesture.
+			- I colori delle persone sono nuovi: niente rosso (registra, eliminare) né ambra (avvisi).
+
+			Dati: la conversazione delle 11:30 delle scene demo (48 min, segnalibri 11:42 e 12:05).
+			Il testo è inventato e plausibile, tre persone. Solo desktop: ogni telefono è 390 per 844.
+
+			Scelta (30/11/2026): A, applicata nell'app (TranscriptView.swift, scene demo `transcript` e
+			`transcript.search`).
+		-->
+		<style>
+			* { box-sizing: border-box; }
+			html, body { margin: 0; }
+			h1, h2, h3, p { margin: 0; }
+			button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+			input { font: inherit; color: inherit; border: 0; background: none; outline: none; }
+			[hidden] { display: none !important; }
+			body { min-height: 100vh; background: #dcdee3; color: #23252a; font: 14px/1.45 system-ui, -apple-system, sans-serif; }
+			:root[data-theme='dark'] body { background: #1a1b1e; color: #d5d7dc; }
+
+			/* Concept chrome. Not part of the design. */
+			.switch { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; background: #111214; color: #b4b7bd; font: 12px/1.4 ui-monospace, Menlo, monospace; }
+			.switch button { padding: 5px 9px; border-radius: 6px; background: #26282c; color: #eeeff1; }
+			.switch button[aria-pressed='true'] { background: #eeeff1; color: #111214; }
+			.switch p { margin: 0 0 0 8px; flex: 1 1 240px; min-width: 0; }
+			body[data-chrome='off'] .switch { display: none; }
+			.stage { display: grid; grid-template-columns: repeat(auto-fill, 410px); gap: 40px 32px; justify-content: center; padding: 32px 24px 64px; }
+			.cap { margin-bottom: 10px; height: 40px; }
+			.cap b { display: block; font-weight: 600; }
+			.cap span { color: #50545c; }
+			:root[data-theme='dark'] .cap span { color: #a4a8b0; }
+
+			/* The phone, with the tokens of Theme.swift (light and dark) as in concept-g-onboarding. */
+			.phone { position: relative; width: 410px; height: 864px; padding: 10px; border-radius: 65px; background: #08080a; box-shadow: 0 0 0 1px #34363b, 0 24px 48px rgb(0 0 0 / 0.22); }
+			.screen { position: relative; width: 390px; height: 844px; border-radius: 55px; overflow: hidden; background: var(--bg); color: var(--ink); font: 400 17px/24px var(--font); -webkit-font-smoothing: antialiased; isolation: isolate;
+				--font: 'Archivo', sans-serif;
+				--bg: #e4e5e2; --cell: #eaebe8; --hair: #dfe0dc; --ink: #15171b; --ink2: #6b7079; --ink3: #a3a6ac; --frame: #cfd0cc;
+				--red: #d93a2b; --rec: #7c818a; --empty: #d2d3cf; --pill: rgb(21 23 27 / 0.08); --hit: #f2dc8a; --hit-at: #e8b93a;
+				--glass: rgb(241 241 239 / 0.7); --glass-rim: rgb(255 255 255 / 0.7); --glass-shadow: rgb(21 23 27 / 0.12);
+				--d: #2b2e34; --d-ink: #f1f2f4; --d-ink2: #a9aeb7; --d-dim: #3d4149;
+				--p1: #4a6fa5; --p2: #2f8a78; --p3: #8a5fa8; }
+			:root[data-theme='dark'] .screen {
+				--bg: #141518; --cell: #191a1e; --hair: #2a2c31; --ink: #eceef1; --ink2: #9ba0a9; --ink3: #5d626b; --frame: #2c2f34;
+				--rec: #6f757f; --empty: #2a2c30; --pill: rgb(255 255 255 / 0.1); --hit: #6b5a1c; --hit-at: #a8821c;
+				--glass: rgb(34 36 40 / 0.66); --glass-rim: rgb(255 255 255 / 0.1); --glass-shadow: rgb(0 0 0 / 0.5);
+				--d: #23262b; --d-ink: #eceef1; --d-ink2: #9ba0a9; --d-dim: #34383f;
+				--p1: #7f9fd1; --p2: #5cbca8; --p3: #b48fd0; }
+			.island { position: absolute; z-index: 60; top: 11px; left: 50%; width: 126px; height: 37px; margin-left: -63px; border-radius: 19px; background: #000; }
+			.statusbar { position: absolute; z-index: 45; top: 0; left: 0; right: 0; height: 54px; padding: 18px 0 0 52px; font: 600 17px/1 -apple-system, system-ui, sans-serif; }
+			.homebar { position: absolute; z-index: 70; bottom: 8px; left: 50%; width: 138px; height: 5px; margin-left: -69px; border-radius: 3px; background: var(--ink); }
+			.glass { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%); box-shadow: inset 0 0 0 1px var(--glass-rim), 0 10px 28px var(--glass-shadow); }
+
+			/* PageChrome: our own bar, title and a glass back button, over a fading top. */
+			.topbar { position: absolute; z-index: 40; top: 0; left: 0; right: 0; padding-top: 56px; background: linear-gradient(var(--bg) 82%, transparent); }
+			.topbar .tb { position: relative; height: 44px; display: flex; align-items: center; justify-content: center; font: 600 17px/22px var(--font); }
+			.topbar .back { position: absolute; left: 16px; top: 0; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; }
+			.topbar .back svg, .topbar .act svg { width: 20px; height: 20px; }
+			.topbar .acts { position: absolute; right: 16px; top: 0; display: flex; height: 44px; border-radius: 22px; }
+			.topbar .act { width: 44px; height: 44px; display: grid; place-items: center; }
+			.dock { position: absolute; z-index: 40; left: 21px; right: 21px; bottom: 21px; height: 64px; border-radius: 32px; display: flex; padding: 4px; }
+			.dock span { flex: 1; border-radius: 28px; display: grid; place-items: center; font: 600 11px/13px var(--font); color: var(--ink2); }
+			.dock span.on { background: var(--pill); color: var(--ink); }
+			.scroll { position: absolute; inset: 0; overflow-y: auto; padding: 110px 16px 120px; scrollbar-width: none; scroll-behavior: smooth; }
+			.scroll::-webkit-scrollbar { display: none; }
+
+			/* Search: a glass field under the title, with the count and the arrows while searching. */
+			.search { margin: 6px 16px 8px; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; }
+			.search svg { flex: none; width: 17px; height: 17px; color: var(--ink2); }
+			.search input { flex: 1; min-width: 0; font: 400 17px/22px var(--font); }
+			.search input::placeholder { color: var(--ink3); }
+			.search .count { flex: none; font: 500 13px/18px var(--font); color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+			.search .nav { flex: none; width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
+			.search .nav:disabled { color: var(--ink3); cursor: default; }
+			.search .nav svg { width: 16px; height: 16px; color: inherit; }
+			.with-search .scroll { padding-top: 162px; }
+
+			/* The conversation's small display and the cells, as ConversationView draws them. */
+			.disp-frame { padding: 6px; border-radius: 26px; background: var(--frame); }
+			.disp { border-radius: 20px; padding: 16px; color: var(--d-ink); background-color: var(--d); background-image: linear-gradient(to bottom right, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0) 50%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); }
+			.disp .r1 { display: flex; justify-content: space-between; align-items: baseline; }
+			.disp .r1 b { font: 600 22px/28px var(--font); font-variant-numeric: tabular-nums; }
+			.disp .r1 span { font: 500 15px/20px var(--font); color: var(--d-ink2); }
+			.disp .dur { margin-top: 12px; font: 600 34px/40px var(--font); font-stretch: 112%; font-variant-numeric: tabular-nums; }
+			.disp .dur i { font: 500 17px/20px var(--font); font-style: normal; font-stretch: 100%; margin: 0 6px 0 2px; }
+			.disp .r3 { margin-top: 12px; display: flex; justify-content: space-between; font: 500 15px/20px var(--font); color: var(--d-ink2); }
+			.disp .bm { margin-top: 12px; display: flex; align-items: flex-end; gap: 3px; height: 24px; }
+			.disp .bm i { flex: 1; height: 12px; border-radius: 1px; background: var(--d-ink2); }
+			.disp .bm i.on { height: 24px; background: var(--d-ink); }
+			.hdr { margin: 28px 16px 8px; font: 500 13px/18px var(--font); color: var(--ink2); }
+			.cell { border-radius: 20px; background: var(--cell); }
+			.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 12px 16px; }
+			.row + .row { border-top: 1px solid var(--hair); }
+			.row .lab { flex: 1; }
+			.row .val { color: var(--ink2); font-variant-numeric: tabular-nums; }
+			.row.red .lab { color: var(--red); }
+			.row svg.chev { width: 8px; height: 14px; color: var(--ink3); }
+			.foot { margin: 8px 16px 0; font: 400 13px/18px var(--font); color: var(--ink2); }
+
+			/* The transcript, as TranscriptSection draws it today, and its preview. */
+			.tx { padding: 16px; display: grid; gap: 14px; }
+			.tx .sp { font: 500 13px/18px var(--font); color: var(--ink2); }
+			.tx p { font: 400 17px/24px var(--font); }
+			.pv-meta { padding: 14px 16px 0; font: 500 13px/18px var(--font); color: var(--ink2); }
+			.pv { position: relative; max-height: 196px; overflow: hidden; }
+			.pv::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(transparent, var(--cell)); }
+			.pv-more { border-top: 1px solid var(--hair); }
+
+			/* The transcript page: a paragraph per turn, the time in the margin, speakers in colour. */
+			.para { display: grid; grid-template-columns: 52px 1fr; column-gap: 8px; padding: 10px 0; scroll-margin-top: 170px; }
+			.para time { padding-top: 2px; font: 500 13px/20px var(--font); color: var(--ink2); font-variant-numeric: tabular-nums; }
+			.para .who { display: flex; align-items: center; gap: 6px; font: 500 13px/18px var(--font); color: var(--ink2); }
+			.para .who i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+			.para p { margin-top: 2px; font: 400 17px/24px var(--font); }
+			.para mark { background: var(--hit); color: inherit; border-radius: 3px; padding: 0 1px; }
+			.para mark.at { background: var(--hit-at); }
+			.mark-row { display: grid; grid-template-columns: 52px 1fr; column-gap: 8px; align-items: center; margin: 6px 0; scroll-margin-top: 170px; }
+			.mark-row time { font: 600 13px/20px var(--font); font-variant-numeric: tabular-nums; }
+			.mark-row div { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--pill); font: 500 15px/20px var(--font); }
+			.mark-row svg { width: 14px; height: 14px; }
+			.tx-page { padding: 0 8px; }
+			.tx-end { margin: 20px 0 0 60px; font: 400 13px/18px var(--font); color: var(--ink2); }
+
+			/* A: the timeline on the right edge. */
+			body[data-v='a'] .tx-page { padding-right: 30px; }
+			.rail { position: absolute; z-index: 30; right: 8px; top: 170px; bottom: 120px; width: 22px; cursor: pointer; touch-action: none; }
+			.rail .track { position: absolute; left: 9px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--empty); }
+			.rail .seg { position: absolute; left: 9px; width: 4px; border-radius: 2px; background: var(--c); }
+			.rail .bmk { position: absolute; left: 3px; width: 16px; height: 3px; margin-top: -1px; border-radius: 1.5px; background: var(--ink); }
+			.rail .hitk { position: absolute; left: 0; width: 6px; height: 3px; margin-top: -1px; border-radius: 1.5px; background: var(--hit-at); }
+			.rail .thumb { position: absolute; left: 1px; width: 20px; height: 44px; margin-top: -22px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--ink3), 0 2px 8px var(--glass-shadow); background: var(--glass); }
+			.rail .lbl { position: absolute; right: 26px; padding: 2px 8px; border-radius: 10px; font: 600 13px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateY(-50%); }
+
+			/* B: the strip under the search, the display's 48 ticks. */
+			.strip { position: absolute; z-index: 39; left: 0; right: 0; top: 158px; padding: 6px 24px 10px; background: linear-gradient(var(--bg) 75%, transparent); cursor: pointer; }
+			.strip .ticks { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 28px; }
+			.strip .ticks i { flex: 1; height: 10px; border-radius: 1px; background: var(--empty); }
+			.strip .ticks i.c { height: 20px; background: var(--c); }
+			.strip .ticks i.b { height: 28px; background: var(--ink); }
+			.strip .ticks i.h { box-shadow: inset 0 -4px 0 var(--hit-at); }
+			.strip .pos { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--red); }
+			.strip .axis { display: flex; justify-content: space-between; margin-top: 4px; font: 500 11px/14px var(--font); color: var(--ink2); font-variant-numeric: tabular-nums; }
+			body[data-v='b'] .with-search .scroll { padding-top: 214px; }
+			body[data-v='b'] .para, body[data-v='b'] .mark-row { scroll-margin-top: 220px; }
+
+			/* C: the bookmarks as jump buttons on top of the text. */
+			.jumps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px 60px; }
+			.jumps button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--pill); font: 500 15px/20px var(--font); font-variant-numeric: tabular-nums; }
+			.jumps svg { width: 13px; height: 13px; }
+		</style>
+	</head>
+	<body data-v="x">
+		<div class="switch">
+			<span data-buttons></span>
+			<p data-desc></p>
+			<button data-theme-toggle>t tema</button>
+		</div>
+		<main class="stage" data-stage></main>
+
+		<script>
+			const DESC = {
+				x: 'oggi: tutta la trascrizione dentro la pagina della conversazione',
+				a: 'Timeline a lato: una barra verticale per muoversi nel tempo, come in Foto',
+				b: 'Striscia in alto: il nastro del display, fisso sotto la ricerca',
+				c: 'Ore e segnalibri: niente timeline, si salta coi segnalibri e con la ricerca'
+			};
+
+			// The conversation of the demo scenes: 11:30 to 12:18, bookmarks at 11:42 and 12:05.
+			const START = 11 * 60 + 30;
+			const END = 12 * 60 + 18;
+			const MARKS = [11 * 60 + 42, 12 * 60 + 5];
+			const PEOPLE = ['Persona 1', 'Persona 2', 'Persona 3'];
+			const LINES = [
+				[0, 'Allora, partiamo dal calendario delle consegne, così fissiamo le date prima di tutto il resto.'],
+				[0, 'La prima consegna è fissata per il 12, giusto?'],
+				[1, 'Sì, il 12. Ma la parte dei test la sposterei alla settimana dopo, altrimenti la facciamo di corsa.'],
+				[2, 'Sono d’accordo. Per i test servono almeno tre giorni pieni, e il 9 e il 10 sono già occupati dal rilascio dell’app.'],
+				[0, 'Va bene, allora la consegna resta il 12 e i test li mettiamo dal 15 al 17.'],
+				[1, 'Bisogna avvisare il cliente però, perché nel contratto c’è scritto che i test sono compresi nella prima consegna.'],
+				[0, 'Giusto. Lo scrivo io stasera, con le date nuove e il motivo.'],
+				[2, 'Mettici anche che la seconda consegna non si sposta, così non si preoccupa.'],
+				[1, 'Passiamo al budget? Abbiamo speso il sessanta per cento e siamo a metà del progetto.'],
+				[0, 'Il sessanta per cento è un po’ sopra, ma ci sono dentro le licenze dell’anno, che non si ripetono.'],
+				[2, 'Se togliamo le licenze siamo intorno al quarantacinque, che è in linea.'],
+				[1, 'Allora lo scriviamo così nel resoconto: speso il sessanta, di cui quindici di licenze annuali.'],
+				[0, 'Perfetto. Questa è una cosa da ricordare per la riunione con l’amministrazione.'],
+				[2, 'Poi c’è la questione del server di prova: è lento, e i test di carico lì non dicono niente.'],
+				[1, 'Possiamo prendere una macchina più grande solo per la settimana dei test e poi spegnerla.'],
+				[0, 'Quanto costa una settimana?'],
+				[1, 'Sui cento euro, forse meno. Controllo e vi dico domani.'],
+				[2, 'Allora intanto preparo gli scenari, così appena c’è la macchina partiamo.'],
+				[0, 'Bene. Sulla consegna del 12, cosa manca ancora?'],
+				[1, 'Mancano la pagina delle impostazioni e le traduzioni. Le impostazioni sono quasi finite.'],
+				[2, 'Le traduzioni le faccio io, ma mi serve il testo definitivo entro giovedì.'],
+				[0, 'Giovedì è stretto. Facciamo mercoledì sera il testo congelato, e da lì niente modifiche.'],
+				[1, 'Ok, mercoledì sera. Lo scrivo nel canale così lo vedono tutti.'],
+				[2, 'Un’altra cosa: il cliente ha chiesto se si può esportare tutto in un foglio di calcolo.'],
+				[0, 'Per la prima consegna no. Lo mettiamo nella lista per la seconda, con una stima.'],
+				[1, 'La stima la faccio io, è simile a quella che abbiamo già fatto per i report.'],
+				[0, 'Bene. Torniamo un attimo alle date: la seconda consegna resta il 30?'],
+				[2, 'Il 30 sì, ma solo se il cliente ci manda i dati veri entro il 20. Con i dati finti non possiamo chiudere.'],
+				[0, 'Questo va scritto chiaro nella mail di stasera. Senza dati entro il 20, il 30 non è garantito.'],
+				[1, 'Lo aggiungo io alla bozza, poi la rileggi tu.'],
+				[2, 'Ultima cosa dalla mia parte: lunedì sono via, la riunione la facciamo martedì?'],
+				[0, 'Martedì mattina va bene. Alle dieci?'],
+				[1, 'Alle dieci per me va bene.'],
+				[2, 'Anche per me. Allora martedì alle dieci, e riprendiamo da qui.'],
+				[0, 'Riassumo: consegna il 12, test dal 15 al 17, testo congelato mercoledì sera, mail al cliente stasera.'],
+				[1, 'E la macchina per i test di carico, che controllo domani.'],
+				[0, 'Esatto. Grazie a tutti, ci vediamo martedì.']
+			];
+			// Times: the turns spread over the 48 minutes, a few seconds apart.
+			const SEGS = LINES.map(([who, text], i) => {
+				const t = START + (i / LINES.length) * (END - START);
+				return { who, text, at: t };
+			});
+			const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+			const words = SEGS.reduce((n, s) => n + s.text.split(/\s+/).length, 0) * 22;
+
+			const ICON = {
+				back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+				chev: '<svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7 7l-5.5 5.5"/></svg>',
+				search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>',
+				up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+				down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+				copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+				share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
+				mark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v18l-5-4.2L7 21z"/></svg>'
+			};
+			const COLOR = (who) => `var(--p${who + 1})`;
+			const chrome = (title, acts = false) => `<div class="island"></div><div class="statusbar">9:41</div><div class="homebar"></div>
+				<div class="topbar"><div class="tb">${title}<span class="back glass">${ICON.back}</span>${acts ? `<span class="acts glass"><span class="act">${ICON.copy}</span><span class="act">${ICON.share}</span></span>` : ''}</div>${acts ? `<label class="search glass">${ICON.search}<input data-q placeholder="Cerca nella trascrizione" value="${acts === 'q' ? 'consegna' : ''}"><span class="count" data-count></span><button class="nav" data-prev>${ICON.up}</button><button class="nav" data-next>${ICON.down}</button></label>` : ''}</div>
+				<nav class="dock glass"><span>Adesso</span><span class="on">Oggi</span><span>Impostazioni</span></nav>`;
+
+			const display = () => `<div class="disp-frame"><div class="disp">
+				<div class="r1"><b>11:30 - 12:18</b><span>gio 26 nov</span></div>
+				<div class="dur">48<i>m</i>12<i>s</i></div>
+				<div class="r3"><span>Dalle 11:30 alle 12:18</span><span>2 segnalibri</span></div>
+				<div class="bm">${Array.from({ length: 48 }, (_, i) => `<i class="${i === 12 || i === 35 ? 'on' : ''}"></i>`).join('')}</div>
+			</div></div>`;
+			const rest = () => `<p class="hdr">Momenti segnati</p><div class="cell"><div class="row"><span class="lab">11:42</span><span class="val">a 12 min dall’inizio</span></div><div class="row"><span class="lab">12:05</span><span class="val">a 35 min dall’inizio</span></div></div>
+				<p class="hdr">Invio</p><div class="cell"><div class="row"><span class="lab">Stato</span><span class="val">Inviata alle 12:18</span></div><div class="row"><span class="lab">Server</span><span class="val">server.example.com</span></div></div>
+				<p class="foot">Sul telefono l’audio non c’è più: è sul server.</p>
+				<div class="cell" style="margin-top:20px"><div class="row red"><span class="lab">Elimina conversazione</span></div></div>`;
+
+			// X: today, every paragraph inline (consecutive turns of a speaker joined).
+			const joined = () => {
+				const out = [];
+				SEGS.forEach((s) => {
+					const last = out[out.length - 1];
+					if (last && last.who === s.who) last.text += ' ' + s.text;
+					else out.push({ ...s });
+				});
+				return out;
+			};
+			const todayPage = () => `<div class="scroll">${display()}
+				<p class="hdr">Trascrizione</p>
+				<div class="cell"><div class="tx">${joined().map((s) => `<div><div class="sp">${PEOPLE[s.who]}</div><p>${s.text}</p></div>`).join('')}</div></div>
+				<p class="foot">Resta su questo telefono finché resta la conversazione.</p>${rest()}</div>`;
+
+			// A, B, C: the conversation page with the preview.
+			const previewPage = () => `<div class="scroll">${display()}
+				<p class="hdr">Trascrizione</p>
+				<div class="cell"><p class="pv-meta">3 persone · ${words.toLocaleString('it-IT')} parole · italiano</p>
+				<div class="pv"><div class="tx">${joined().slice(0, 3).map((s) => `<div><div class="sp">${PEOPLE[s.who]}</div><p>${s.text}</p></div>`).join('')}</div></div>
+				<div class="row pv-more"><span class="lab">Leggi tutta</span>${ICON.chev}</div></div>
+				${rest()}</div>`;
+
+			// The transcript page: turns with the time, bookmarks where they were marked.
+			const txBody = (v) => {
+				const items = [];
+				let m = 0;
+				SEGS.forEach((s, i) => {
+					while (m < MARKS.length && MARKS[m] <= s.at) {
+						items.push(`<div class="mark-row" data-at="${MARKS[m]}" id="m${m}"><time>${hhmm(MARKS[m])}</time><div>${ICON.mark}Momento segnato</div></div>`);
+						m += 1;
+					}
+					items.push(`<div class="para" data-at="${s.at}" data-i="${i}"><time>${hhmm(s.at)}</time><div><div class="who" style="--c:${COLOR(s.who)}"><i></i>${PEOPLE[s.who]}</div><p data-text="${s.text.replace(/"/g, '&quot;')}">${s.text}</p></div></div>`);
+				});
+				const jumps = v === 'c' ? `<div class="jumps">${MARKS.map((t, i) => `<button data-jump="m${i}">${ICON.mark}${hhmm(t)}</button>`).join('')}</div>` : '';
+				return `${jumps}<div class="tx-page">${items.join('')}<p class="tx-end">Fine della conversazione, ${hhmm(END)}.</p></div>`;
+			};
+			const rail = () => {
+				const y = (t) => ((t - START) / (END - START)) * 100;
+				return `<div class="rail" data-rail><span class="track"></span>
+					${SEGS.map((s, i) => `<span class="seg" style="--c:${COLOR(s.who)};top:${y(s.at)}%;height:${Math.max(0.8, (100 / SEGS.length) * 0.7)}%"></span>`).join('')}
+					${MARKS.map((t) => `<span class="bmk" style="top:${y(t)}%"></span>`).join('')}
+					<span data-hitks></span>
+					<span class="thumb" data-thumb style="top:0%"></span>
+					<span class="lbl glass" data-lbl hidden></span></div>`;
+			};
+			const strip = () => {
+				const cells = Array.from({ length: 48 }, (_, i) => {
+					const t0 = START + (i / 48) * (END - START);
+					const t1 = START + ((i + 1) / 48) * (END - START);
+					const seg = SEGS.find((s) => s.at >= t0 && s.at < t1);
+					const bm = MARKS.some((t) => t >= t0 && t < t1);
+					return `<i class="${bm ? 'b' : seg ? 'c' : ''}" data-cell="${i}" style="${seg ? `--c:${COLOR(seg.who)}` : ''}"></i>`;
+				}).join('');
+				return `<div class="strip" data-strip><div class="ticks">${cells}<span class="pos" data-pos style="left:0%"></span></div>
+					<div class="axis"><span>11:30</span><span>11:42</span><span>11:54</span><span>12:06</span><span>12:18</span></div></div>`;
+			};
+			const txPage = (v, q) => `<div class="scroll" data-scroll>${txBody(v)}</div>${v === 'a' ? rail() : v === 'b' ? strip() : ''}`;
+
+			const phone = (cap, inner) => `<article><div class="cap"><b>${cap[0]}</b><span>${cap[1]}</span></div><div class="phone"><div class="screen">${inner}</div></div></article>`;
+			const draw = () => {
+				const v = document.body.dataset.v;
+				const stage = document.querySelector('[data-stage]');
+				if (v === 'x') {
+					stage.innerHTML = phone(['Conversazione', 'Oggi: la trascrizione è tutta qui, scorri fino in fondo'], chrome('Conversazione') + todayPage());
+				} else {
+					stage.innerHTML = [
+						phone(['Conversazione', 'L’anteprima e “Leggi tutta”'], chrome('Conversazione') + previewPage()),
+						phone(['Trascrizione', 'Scorri, e usa la timeline o i segnalibri'], `<div class="with-search">${chrome('Trascrizione', true)}${txPage(v)}</div>`),
+						phone(['Trascrizione, cerca “consegna”', 'Frecce per passare da un risultato all’altro'], `<div class="with-search">${chrome('Trascrizione', 'q')}${txPage(v)}</div>`)
+					].join('');
+				}
+				document.querySelectorAll('.screen').forEach(wire);
+			};
+
+			// Behaviour of one transcript screen: search, arrows, timeline, strip, jumps.
+			const wire = (screen) => {
+				const scroll = screen.querySelector('[data-scroll]');
+				if (!scroll) return;
+				const input = screen.querySelector('[data-q]');
+				const count = screen.querySelector('[data-count]');
+				let hits = [];
+				let at = 0;
+				// Where a paragraph lands when jumped to: under the search, and under the strip in B.
+				const offset = document.body.dataset.v === 'b' ? 222 : 172;
+				const timeAtTop = () => {
+					const top = scroll.scrollTop + offset + 5;
+					let t = START;
+					scroll.querySelectorAll('[data-at]').forEach((el) => { if (el.offsetTop <= top) t = +el.dataset.at; });
+					return t;
+				};
+				const sync = () => {
+					const t = timeAtTop();
+					const f = Math.min(1, Math.max(0, (t - START) / (END - START)));
+					const thumb = screen.querySelector('[data-thumb]');
+					if (thumb) thumb.style.top = `${f * 100}%`;
+					const pos = screen.querySelector('[data-pos]');
+					if (pos) pos.style.left = `${f * 100}%`;
+				};
+				const goTo = (t) => {
+					let best = null;
+					scroll.querySelectorAll('.para').forEach((el) => { if (!best || Math.abs(+el.dataset.at - t) < Math.abs(+best.dataset.at - t)) best = el; });
+					if (best) scroll.scrollTo({ top: best.offsetTop - offset, behavior: 'auto' });
+					sync();
+				};
+				const search = () => {
+					const q = (input?.value || '').trim().toLowerCase();
+					hits = [];
+					scroll.querySelectorAll('.para p').forEach((p) => {
+						const text = p.dataset.text;
+						if (!q) { p.innerHTML = text; return; }
+						const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+						p.innerHTML = text.replace(re, (m) => `<mark>${m}</mark>`);
+						p.querySelectorAll('mark').forEach((m) => hits.push(m));
+					});
+					at = 0;
+					show();
+					const ticks = screen.querySelector('[data-hitks]');
+					if (ticks) ticks.innerHTML = hits.map((m) => `<span class="hitk" style="top:${((+m.closest('.para').dataset.at - START) / (END - START)) * 100}%"></span>`).join('');
+					screen.querySelectorAll('[data-cell]').forEach((c) => c.classList.remove('h'));
+					hits.forEach((m) => {
+						const i = Math.min(47, Math.floor(((+m.closest('.para').dataset.at - START) / (END - START)) * 48));
+						screen.querySelector(`[data-cell="${i}"]`)?.classList.add('h');
+					});
+				};
+				const show = () => {
+					hits.forEach((m, i) => m.classList.toggle('at', i === at));
+					if (count) count.textContent = input.value.trim() ? (hits.length ? `${at + 1} di ${hits.length}` : 'nessuno') : '';
+					screen.querySelector('[data-prev]').disabled = hits.length < 2;
+					screen.querySelector('[data-next]').disabled = hits.length < 2;
+					if (hits[at]) scroll.scrollTo({ top: hits[at].closest('.para').offsetTop - offset, behavior: 'smooth' });
+				};
+				input?.addEventListener('input', search);
+				screen.querySelector('[data-prev]')?.addEventListener('click', (e) => { e.preventDefault(); if (hits.length) { at = (at - 1 + hits.length) % hits.length; show(); } });
+				screen.querySelector('[data-next]')?.addEventListener('click', (e) => { e.preventDefault(); if (hits.length) { at = (at + 1) % hits.length; show(); } });
+				scroll.addEventListener('scroll', sync);
+				// A: touch or drag the rail; a label shows the time while dragging.
+				const rail = screen.querySelector('[data-rail]');
+				if (rail) {
+					const lbl = rail.querySelector('[data-lbl]');
+					const fromEvent = (e) => {
+						const r = rail.getBoundingClientRect();
+						const f = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+						const t = START + f * (END - START);
+						lbl.hidden = false;
+						lbl.style.top = `${f * 100}%`;
+						lbl.textContent = hhmm(t);
+						goTo(t);
+					};
+					rail.addEventListener('pointerdown', (e) => { rail.setPointerCapture(e.pointerId); fromEvent(e); });
+					rail.addEventListener('pointermove', (e) => { if (rail.hasPointerCapture(e.pointerId)) fromEvent(e); });
+					rail.addEventListener('pointerup', () => setTimeout(() => (lbl.hidden = true), 600));
+				}
+				// B: touch the strip.
+				const stripEl = screen.querySelector('[data-strip] .ticks');
+				stripEl?.addEventListener('click', (e) => {
+					const r = stripEl.getBoundingClientRect();
+					goTo(START + ((e.clientX - r.left) / r.width) * (END - START));
+				});
+				// C: the bookmark buttons.
+				screen.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
+					const el = screen.querySelector(`#${b.dataset.jump}`);
+					scroll.scrollTo({ top: el.offsetTop - offset, behavior: 'smooth' });
+				}));
+				if (input?.value) search();
+				sync();
+			};
+
+			// Variant bar, keys, hash and theme, as in the mockup template.
+			const KEY = `concept:${location.pathname}`;
+			const root = document.documentElement;
+			const load = () => {
+				try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+			};
+			const save = (s) => {
+				try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+			};
+			document.querySelector('[data-buttons]').innerHTML = Object.keys(DESC).map((v) => `<button data-v="${v}">${v.toUpperCase()} ${DESC[v].split(':')[0]}</button>`).join(' ');
+			const pick = (v) => {
+				if (!DESC[v]) return;
+				document.body.dataset.v = v;
+				document.querySelectorAll('.switch [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+				document.querySelector('[data-desc]').textContent = DESC[v];
+				history.replaceState(null, '', `${location.search}#${v}`);
+				draw();
+			};
+			const setTheme = (t) => {
+				root.dataset.theme = t;
+				save({ ...load(), theme: t });
+			};
+			document.querySelector('.switch').addEventListener('click', (e) => {
+				const b = e.target.closest('[data-v]');
+				if (b) pick(b.dataset.v);
+			});
+			document.querySelector('[data-theme-toggle]').addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+			addEventListener('keydown', (e) => {
+				if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+				const k = e.key.toLowerCase();
+				if (k === 't') setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+				else if (k === 'p') document.body.dataset.chrome = document.body.dataset.chrome === 'off' ? 'on' : 'off';
+				else pick(k);
+			});
+			root.dataset.theme = load().theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+			pick(DESC[location.hash.slice(1)] ? location.hash.slice(1) : 'x');
+		</script>
+	</body>
+</html>
