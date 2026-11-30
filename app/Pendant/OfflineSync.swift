@@ -9,9 +9,10 @@ import PendantKit
 /// On connection, when the policy is Send and the server declares `offline`, it downloads the
 /// memory into a file, cuts it into pieces with `OfflinePlan` (PendantKit, tested), deletes what
 /// was recorded in pause, keeps what it cannot judge for the user to decide, and uploads the
-/// rest one piece at a time. Custody: the firmware moves its read pointer while it sends, so a
-/// piece stays on the phone, as an Ogg file in a manifest, until the server confirms it; a read
-/// cut short starts again from the last saved packet, which the memory still holds.
+/// rest one piece at a time. Custody: the firmware frees what it has sent and refuses to send it
+/// again, so every byte goes to a file as it arrives; a read cut short, even by the app being
+/// killed, is cut into pieces from that file, and a piece stays on the phone, as an Ogg file in
+/// a manifest, until the server confirms it.
 @MainActor @Observable
 final class OfflineSync {
   /// What it is doing now.
@@ -60,6 +61,9 @@ final class OfflineSync {
     var pieces: [Piece] = []
     /// The first packet not yet saved as a piece or judged: where the next read starts.
     var cursor: UInt64?
+    /// The first packet of the read whose bytes are in the read file, until they are cut into
+    /// pieces.
+    var readingFrom: UInt64?
     var lastSync: Date?
     var lastDeleted: Date?
     var deletedSeconds: Double = 0
@@ -86,6 +90,9 @@ final class OfflineSync {
   private var readStart: UInt64 = 0
   private var readEnd: UInt64 = 0
   private var readBytes: UInt64 = 0
+  /// Where the current run of reads began and where the memory ended, for the progress.
+  private var readFrom: UInt64?
+  private var lastWrite: UInt64 = 0
   private var uploadTask: Task<Void, Never>?
   private static let timeout: TimeInterval = 120
 
@@ -119,6 +126,7 @@ final class OfflineSync {
 
   /// Looks again: the ring was reported, the server introduced itself, recording stopped.
   func poke() {
+    recoverRead()
     startReadIfDue()
     startUploads()
   }
@@ -151,6 +159,16 @@ final class OfflineSync {
 
   // MARK: Reading
 
+  /// The app stopped during a read: what reached the file is the only copy left, so it is cut
+  /// into pieces before anything else. It waits for the pendant, whose id goes in the keys.
+  private func recoverRead() {
+    guard let from = manifest.readingFrom, link.ready, !link.storageReading, activity == .idle
+    else { return }
+    readStart = from
+    readEnd = from
+    readEnded(complete: false)
+  }
+
   private func startReadIfDue(force: Bool = false) {
     let config = capture.config
     guard link.ready, !link.storageReading, link.ringRead == nil, activity == .idle,
@@ -159,29 +177,60 @@ final class OfflineSync {
     guard force || !capture.controller.recording || config.offlineReadWhileRecording else {
       return
     }
-    // From the last saved packet when the memory still holds it, else from its read pointer.
-    let oldest =
-      info.writeSeq > UInt64(info.capacityPackets)
-      ? info.writeSeq - UInt64(info.capacityPackets) : 0
+    // The firmware reads only from its pointer on, and moves it every couple of seconds of a
+    // read: the cursor may be a little ahead of it, never usefully behind.
     var start = info.readSeq
-    if let cursor = manifest.cursor, cursor >= oldest, cursor <= info.writeSeq { start = cursor }
-    guard info.writeSeq > start else { return }
+    if let cursor = manifest.cursor, cursor > start, cursor <= info.writeSeq { start = cursor }
+    if let cursor = manifest.cursor, cursor < info.readSeq {
+      log.record("offlineGap", "\(cursor)-\(info.readSeq - 1) left the memory unread")
+    }
+    guard info.writeSeq > start else {
+      readFrom = nil
+      return
+    }
+    let chunk = UInt64(max(1, config.offlineReadChunk / StoredPackets.packetSeconds))
+    let path = Self.readURL.path(percentEncoded: false)
+    guard FileManager.default.createFile(atPath: path, contents: nil),
+      let file = FileHandle(forWritingAtPath: path)
+    else {
+      log.record("offlineReadFailed", "cannot create \(path)")
+      return
+    }
+    readFile = file
     readStart = start
-    readEnd = info.writeSeq
+    readEnd = min(info.writeSeq, start + chunk)
     readBytes = 0
-    FileManager.default.createFile(atPath: Self.readURL.path(), contents: nil)
-    readFile = try? FileHandle(forWritingTo: Self.readURL)
-    activity = .reading(done: 0, total: readEnd - readStart)
-    log.record("offlineRead", "from \(start) to \(readEnd)")
-    link.readStorage(from: start, count: UInt32(min(readEnd - start, UInt64(UInt32.max))))
+    if readFrom == nil { readFrom = start }
+    lastWrite = info.writeSeq
+    manifest.cursor = start
+    manifest.readingFrom = start
+    save()
+    activity = progress()
+    log.record("offlineRead", "from \(start) to \(readEnd), memory to \(info.writeSeq)")
+    link.readStorage(from: start, count: UInt32(readEnd - start))
   }
 
   private func received(_ bytes: Data) {
-    try? readFile?.write(contentsOf: bytes)
+    guard let file = readFile else { return }
+    do {
+      try file.write(contentsOf: bytes)
+    } catch {
+      // The phone is full or the file is gone: the rest of this read would be lost.
+      log.record("offlineReadFailed", error.localizedDescription)
+      readFile = nil
+      link.stopStorageRead()
+      return
+    }
     readBytes += UInt64(bytes.count)
-    activity = .reading(
-      done: min(readBytes / UInt64(StoredPackets.packetBytes), readEnd - readStart),
-      total: readEnd - readStart)
+    activity = progress()
+  }
+
+  /// Packets read of those to read, from where this run of reads started.
+  private func progress() -> Activity {
+    let from = readFrom ?? readStart
+    let done =
+      readStart - from + min(readBytes / UInt64(StoredPackets.packetBytes), readEnd - readStart)
+    return .reading(done: done, total: max(lastWrite, readEnd) - from)
   }
 
   private func readEnded(complete: Bool) {
@@ -193,6 +242,7 @@ final class OfflineSync {
     let packets = StoredPackets.parse(data, firstSeq: readStart)
     log.record(
       "offlineReadEnd", "\(complete ? "complete" : "cut short"), \(packets.count) packets")
+    manifest.readingFrom = nil
     guard let lastSeq = packets.last?.seq else {
       if complete { manifest.cursor = readEnd }
       save()
@@ -202,7 +252,7 @@ final class OfflineSync {
     manifest.cursor = complete ? max(readEnd, lastSeq + 1) : lastSeq + 1
     save()
     // Everything read is now on the phone or judged: the memory may overwrite it.
-    link.advanceStorage(to: manifest.cursor ?? lastSeq + 1)
+    if link.ready { link.advanceStorage(to: manifest.cursor ?? lastSeq + 1) }
     startUploads()
   }
 
@@ -245,6 +295,8 @@ final class OfflineSync {
     uploadTask = Task { [weak self] in
       await self?.uploadAll()
       self?.uploadTask = nil
+      // A long memory is read in chunks: the next one waits for this one's pieces.
+      self?.startReadIfDue()
     }
   }
 

@@ -112,7 +112,9 @@ struct Credentials: Codable, Equatable {
   static func importBootstrap() -> String? {
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     let file = documents.appending(path: "bootstrap.json")
-    guard FileManager.default.fileExists(atPath: file.path()) else { return nil }
+    guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
+      return nil
+    }
     defer { try? FileManager.default.removeItem(at: file) }
     do {
       let credentials = try JSONDecoder().decode(Credentials.self, from: Data(contentsOf: file))

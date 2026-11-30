@@ -104,6 +104,9 @@ public struct Configuration: Codable, Equatable, Sendable {
   public var offlinePieceGap: Double
   /// Longest piece of offline audio sent at once, in seconds.
   public var offlinePieceMax: Double
+  /// Seconds of audio downloaded from the memory in one read: each read is cut into pieces and
+  /// saved before the next, so a long memory never sits whole in the phone's memory.
+  public var offlineReadChunk: Double
   /// Receive the transcripts the server announces and keep them with the conversations on the
   /// phone. Off, the app reads nothing back and forgets the transcripts it has.
   public var transcripts: Bool
@@ -195,6 +198,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     offlineReadWhileRecording = false
     offlinePieceGap = 300
     offlinePieceMax = 1800
+    offlineReadChunk = 1800
     transcripts = true
     transcriptCheckFirst = 60
     transcriptCheckMax = 900
@@ -289,6 +293,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     offlineReadWhileRecording = value(.offlineReadWhileRecording, d.offlineReadWhileRecording)
     offlinePieceGap = number(.offlinePieceGap, d.offlinePieceGap, 30...3600)
     offlinePieceMax = number(.offlinePieceMax, d.offlinePieceMax, 60...7200)
+    offlineReadChunk = number(.offlineReadChunk, d.offlineReadChunk, 60...14400)
     transcripts = value(.transcripts, d.transcripts)
     transcriptCheckFirst = number(.transcriptCheckFirst, d.transcriptCheckFirst, 10...3600)
     transcriptCheckMax = number(.transcriptCheckMax, d.transcriptCheckMax, 60...7200)
@@ -347,6 +352,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     try c.encode(offlineReadWhileRecording, forKey: .offlineReadWhileRecording)
     try c.encode(offlinePieceGap, forKey: .offlinePieceGap)
     try c.encode(offlinePieceMax, forKey: .offlinePieceMax)
+    try c.encode(offlineReadChunk, forKey: .offlineReadChunk)
     try c.encode(transcripts, forKey: .transcripts)
     try c.encode(transcriptCheckFirst, forKey: .transcriptCheckFirst)
     try c.encode(transcriptCheckMax, forKey: .transcriptCheckMax)
@@ -389,7 +395,8 @@ public struct Configuration: Codable, Equatable, Sendable {
       liveActivityPauseEnd, liveActivityAlways
     case resumeGrace, pendantName, appearance, displayStyle, accentStyle
     case transcripts, transcriptCheckFirst, transcriptCheckMax, transcriptGiveUp, deleteWaitMax
-    case offlineDropPaused, offlineReadWhileRecording, offlinePieceGap, offlinePieceMax
+    case offlineDropPaused, offlineReadWhileRecording, offlinePieceGap, offlinePieceMax,
+      offlineReadChunk
     case probeTimeout, searchPatience, linkPatience
   }
 }

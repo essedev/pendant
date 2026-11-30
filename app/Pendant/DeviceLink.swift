@@ -187,7 +187,7 @@ final class DeviceLink: NSObject {
     guard let info = ringInfo, ringRead == nil else { return }
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     let url = documents.appending(path: "ring-\(info.readSeq).bin")
-    FileManager.default.createFile(atPath: url.path(), contents: nil)
+    FileManager.default.createFile(atPath: url.path(percentEncoded: false), contents: nil)
     ringFile = try? FileHandle(forWritingTo: url)
     ringRead = RingRead(startedAt: Date(), fileURL: url)
     log.record("ringRead", "from \(info.readSeq), pending \(info.pendingPackets)")
@@ -472,6 +472,11 @@ final class DeviceLink: NSObject {
       requestRingInfo()
     case .ack(let code):
       log.record("storageAck", "\(code)")
+      // A read the firmware refused (out of range, not ready) sends no data and no end.
+      if storageReading, code != .ok {
+        storageReading = false
+        onStorageReadEnd?(false)
+      }
       requestRingInfo()
     }
   }

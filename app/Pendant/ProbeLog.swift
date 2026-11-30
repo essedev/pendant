@@ -36,7 +36,7 @@ final class ProbeLog {
   }
 
   private func append(_ line: Data) throws {
-    if !FileManager.default.fileExists(atPath: fileURL.path()) {
+    if !FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) {
       try Data().write(to: fileURL)
     }
     let handle = try FileHandle(forWritingTo: fileURL)

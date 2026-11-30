@@ -151,8 +151,8 @@ per packet, so tens of hours of speech before overwriting.
 | Command | Bytes | What it does |
 |---|---|---|
 | Info | `0x10` | Replies with `read_seq`, `write_seq`, capacity, packets lost to overwriting |
-| Read | `0x11` + `start_seq` (u64) + `count` (u32, optional) | Start, streamed data, end with `next_seq` |
-| Advance | `0x12` + `new_read_seq` (u64) | Moves the read pointer: does not delete, makes overwritable |
+| Read | `0x11` + `start_seq` (u64) + `count` (u32, optional) | Start, streamed data, end with `next_seq`. `start_seq` must lie between the read and write pointers, else ack `10` (out of range) and nothing else. During the read the firmware moves its read pointer past what it delivered, every 2 s (`storage.c:125-135`): sent is gone |
+| Advance | `0x12` + `new_read_seq` (u64) | Moves the read pointer forward only (`sd_card.c:646-667`): does not delete, makes overwritable |
 | Clear | `0x13` | Resets the ring |
 | Stop | `0x03` | Stops a read |
 
@@ -193,7 +193,7 @@ which on iOS replaced the Flutter plugin.
 | Connection | CoreBluetooth in the background, state restoration after iOS kills the app, reconnection with backoff, reading version and features, writing the time |
 | Audio | Frame reassembly, lost packet count, Opus decoding to PCM |
 | Forwarding | WebSocket to `audio_stream`, one connection per conversation, on-disk queue when the network is down |
-| Storage | For now keeps or clears offline audio according to the policy; reading, sending to the server and advancing after confirmation come with M9 |
+| Storage | Reads offline audio in chunks, saves each chunk as pieces on the phone, advances the pendant's pointer past what is saved; or keeps or clears it, by the policy |
 | Gestures | Gesture recognition from firmware events, gesture-action map from the configuration |
 | Conversations | On-phone log of the conversations that went through here (start, end, state, bookmarks), 30 days, no audio |
 | Notes | Cutting the audio between open and close, checking there is voice, sending to the server (M10) |
@@ -249,7 +249,7 @@ Each copy is deleted only when the next one is confirmed. No exceptions for conv
 
 | Where | Freed when |
 |---|---|
-| Pendant storage | The piece is saved on the phone. The firmware moves its read pointer while it sends anyway, so the app keeps the next `seq` to read and starts from it again after a read cut short: the memory still holds it until it is overwritten |
+| Pendant storage | The bytes reach a file on the phone. The firmware frees what it has sent, every couple of seconds of a read, and refuses to send it again: so every byte is written as it arrives, and a read cut short, even by the app being killed, is cut into pieces from that file at the next connection |
 | Offline pieces on the phone | The server confirmed the piece (200 or 201): until then it is an Ogg file in the manifest, sent again with the same idempotency key |
 | App queue | The frame has been sent on the connection to the server. Beyond the configured capacity (30 minutes by default) the oldest audio is lost, and the app reports it |
 | In-memory piece on Nexus | Every 30 s it goes to media (`audio_stream` behaviour) |
@@ -295,7 +295,7 @@ range, an unknown one is ignored.
 |---|---|
 | Gestures | Gesture-action map, vibration duration per action |
 | Notes (M10) | Maximum duration, voice threshold, pre-roll (seconds taken before the gesture) |
-| Storage | Offline audio policy: send (default, only to a server that declares `offline`), clear or keep; delete what was recorded in pause (on) or ask; download also while recording (off); silence that starts a new piece (5 min); longest piece (30 min) |
+| Storage | Offline audio policy: send (default, only to a server that declares `offline`), clear or keep; delete what was recorded in pause (on) or ask; download also while recording (off); silence that starts a new piece (5 min); longest piece (30 min); audio per read (30 min) |
 | State | Which local notifications and after how long, low battery threshold; heartbeat interval (M8) |
 | Forwarding | Language, ping interval, reconnection time |
 | Transcripts | On or off ("Trascrizioni sul telefono" in Server, on by default; off forgets the ones on the phone), first read after the close (60 s), longest wait between reads (15 min, doubling up to it), give-up time (one day); longest wait for the server to finish closing a conversation before deleting it (60 s) |
