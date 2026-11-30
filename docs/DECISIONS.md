@@ -271,3 +271,16 @@ while the test runs (still with Reduce Motion), with "It usually takes a few sec
 the title (`concept-g-onboarding.html`, round 4). Rejected a separate style for the connection
 test, free text on the background with an amber title and the search's scanning ticks: it
 appeared only there and made the same kind of message look like two.
+
+## 2026-11-30 Reading a transcript: a preview, then a page with a timeline
+
+The conversation page shows only a preview of the transcript (speakers, words, language, the
+first paragraphs fading out) and "Read it all". The transcript has its own page: a paragraph
+per turn with the real time in the margin, the speakers in colours that are never red or
+amber, the bookmarks where they were marked, a search with its results and arrows, Copy and
+Share, and a timeline down the right edge, with a mark per turn, the bookmarks and the
+results, that jumps when touched or dragged (`docs/concepts/concept-h-trascrizione.html`,
+variant A). A transcript of plain text has no times and no timeline. Rejected the whole text
+inside the conversation page (it buried bookmarks and deletion), a strip on top (B: a band of
+height on every screen) and bookmarks as the only way to move (C).
+

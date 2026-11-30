@@ -362,6 +362,10 @@ greyed key, never a sentence in the display. Under the key, the last three conve
 their page, and "Tutte e N" opens Oggi; the total and the strip of Oggi show there only while
 recording (`docs/concepts/concept-d-pausa.html` G, `concept-e-righe.html` A).
 
+A conversation's page shows a preview of its transcript; the whole transcript has its own page
+with the time of each turn, the bookmarks in place, a search and a timeline down the right
+edge (`docs/concepts/concept-h-trascrizione.html` A, DECISIONS 2026-11-30).
+
 Colours, taken from the mockup (Graphite and red pair with the second tint); the cells sit
 halfway between the mockup and the background, because on the phone they stood out too much
 (27/11/2026):

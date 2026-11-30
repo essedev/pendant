@@ -50,6 +50,16 @@
         }
       }
     },
+    "%@ words" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ parole"
+          }
+        }
+      }
+    },
     "%@, online" : {
       "localizations" : {
         "it" : {
@@ -190,6 +200,16 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld"
+          }
+        }
+      }
+    },
     "%lld of 8" : {
       "localizations" : {
         "it" : {
@@ -210,6 +230,16 @@
         }
       }
     },
+    "%lld speakers" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld persone"
+          }
+        }
+      }
+    },
     "%lld%%" : {
       "localizations" : {
         "it" : {
@@ -226,6 +256,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%llu pacchetti"
+          }
+        }
+      }
+    },
+    "1 speaker" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 persona"
           }
         }
       }
@@ -660,6 +700,16 @@
         }
       }
     },
+    "Clear the search" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancella la ricerca"
+          }
+        }
+      }
+    },
     "Closes the conversation; the next one opens a new one" : {
       "localizations" : {
         "it" : {
@@ -776,6 +826,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversazione"
+          }
+        }
+      }
+    },
+    "Copy the transcript" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia la trascrizione"
           }
         }
       }
@@ -956,6 +1016,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dynamic Island"
+          }
+        }
+      }
+    },
+    "End of the conversation, %@." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine della conversazione, %@."
           }
         }
       }
@@ -1716,6 +1786,16 @@
         }
       }
     },
+    "Marked moment" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento segnato"
+          }
+        }
+      }
+    },
     "Marked moments" : {
       "localizations" : {
         "it" : {
@@ -1832,6 +1912,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giorno dopo"
+          }
+        }
+      }
+    },
+    "Next result" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultato successivo"
           }
         }
       }
@@ -2636,6 +2726,16 @@
         }
       }
     },
+    "Previous result" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultato precedente"
+          }
+        }
+      }
+    },
     "Protocol" : {
       "localizations" : {
         "it" : {
@@ -2682,6 +2782,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leggi"
+          }
+        }
+      }
+    },
+    "Read it all" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leggi tutta"
           }
         }
       }
@@ -2912,6 +3022,16 @@
         }
       }
     },
+    "Search the transcript" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca nella trascrizione"
+          }
+        }
+      }
+    },
     "Seen at %@" : {
       "localizations" : {
         "it" : {
@@ -3048,6 +3168,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le impostazioni restano su questo telefono. La firma dell’app scade %@: come rinnovarla è in Avanzate."
+          }
+        }
+      }
+    },
+    "Share the transcript" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condividi la trascrizione"
           }
         }
       }
@@ -4076,6 +4206,16 @@
         }
       }
     },
+    "Timeline" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linea del tempo"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "it" : {
@@ -4622,6 +4762,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "senza scadenza"
+          }
+        }
+      }
+    },
+    "none" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nessuno"
           }
         }
       }

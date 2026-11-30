@@ -129,6 +129,16 @@ enum Theme {
   static let warn = dynamic(0x9A5600, 0xF0A840)
   /// A disabled main button.
   static let disabledFill = dynamic(0xD2D3CF, 0x2A2C30)
+  /// The speakers of a transcript, in the order they first speak: never red (recording,
+  /// deleting) nor amber (warnings).
+  static func speaker(_ index: Int) -> Color { speakers[index % speakers.count] }
+  private static let speakers = [
+    dynamic(0x4A6FA5, 0x7F9FD1), dynamic(0x2F8A78, 0x5CBCA8), dynamic(0x8A5FA8, 0xB48FD0),
+    dynamic(0x6B7A2E, 0xA6B66A),
+  ]
+  /// A search result in a text, and the one the reader is on.
+  static let searchHit = dynamic(0xF2DC8A, 0x6B5A1C)
+  static let searchHitCurrent = dynamic(0xE8B93A, 0xA8821C)
 
   /// Archivo at a size and weight; `wide` sets the width axis to 112% for big figures.
   static func font(_ size: CGFloat, _ weight: Weight = .regular, wide: Bool = false) -> Font {

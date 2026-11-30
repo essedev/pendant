@@ -642,6 +642,8 @@ struct TextButton: View {
 /// its margin (DECISIONS, "Our own bar on every page").
 struct PageChrome: ViewModifier {
   let title: LocalizedStringResource
+  /// Actions on the right of the bar, such as Copy and Share.
+  var trailing: AnyView?
   @Environment(\.dismiss) private var dismiss
 
   func body(content: Content) -> some View {
@@ -669,6 +671,7 @@ struct PageChrome: ViewModifier {
             .glassEffect(.regular.interactive(), in: Circle())
             .accessibilityLabel(Text("Back"))
             Spacer()
+            if let trailing { trailing }
           }
           .padding(.horizontal, Theme.Gutter.surface)
         }
@@ -724,6 +727,11 @@ private struct SwipeBack: UIViewControllerRepresentable {
 extension View {
   /// A pushed page with its title.
   func page(_ title: LocalizedStringResource) -> some View { modifier(PageChrome(title: title)) }
+
+  /// A pushed page with its title and actions on the right of the bar.
+  func page(_ title: LocalizedStringResource, @ViewBuilder trailing: () -> some View) -> some View {
+    modifier(PageChrome(title: title, trailing: AnyView(trailing())))
+  }
 }
 
 /// Times and dates as the app writes them.

@@ -234,6 +234,7 @@ struct ConversationView: View {
   @State private var deleting = false
   /// What went wrong with a deletion, shown in an alert.
   @State private var deleteProblem: String?
+  @State private var readingTranscript = AppModel.shared.demo?.opensTranscript ?? false
 
   var body: some View {
     let c = conversation
@@ -279,7 +280,7 @@ struct ConversationView: View {
         .padding(.horizontal, Theme.Gutter.surface)
         .padding(.top, Theme.pageTop)
         if model.config.transcripts, let op = c.submission {
-          TranscriptSection(conversation: c, submission: op)
+          TranscriptSection(conversation: c, submission: op) { readingTranscript = true }
         }
         CellGroup(
           header: "Marked moments",
@@ -353,6 +354,9 @@ struct ConversationView: View {
       }
     } message: {
       Text(deleteProblem ?? "")
+    }
+    .navigationDestination(isPresented: $readingTranscript) {
+      TranscriptView(conversation: c)
     }
     .page("Conversation")
     .onAppear { model.refreshTranscripts() }
@@ -429,24 +433,42 @@ struct ConversationView: View {
 private struct TranscriptSection: View {
   let conversation: Conversation
   let submission: Submission
+  /// Opens the whole transcript.
+  let read: () -> Void
 
   var body: some View {
-    let paragraphs = submission.transcript?.paragraphs ?? []
+    let transcript = submission.transcript
+    let paragraphs = transcript?.paragraphs ?? []
     CellGroup(header: "Transcript", footer: footer) {
-      if submission.status == .done, !paragraphs.isEmpty {
-        VStack(alignment: .leading, spacing: 14) {
-          ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, p in
-            VStack(alignment: .leading, spacing: 2) {
-              if let speaker = p.speaker {
-                Text(speaker).type(13, 18, .medium).foregroundStyle(Theme.ink2)
+      if submission.status == .done, let transcript, !paragraphs.isEmpty {
+        // A preview: who, how much, the first paragraphs fading out. The whole text has its
+        // own page (concept-h-trascrizione.html, variant A).
+        VStack(alignment: .leading, spacing: 10) {
+          Text(meta(transcript)).type(13, 18, .medium).foregroundStyle(Theme.ink2)
+          VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(paragraphs.prefix(3).enumerated()), id: \.offset) { _, p in
+              VStack(alignment: .leading, spacing: 2) {
+                if let speaker = p.speaker {
+                  Text(speaker).type(13, 18, .medium).foregroundStyle(Theme.ink2)
+                }
+                Text(p.text).type(17, 24).foregroundStyle(Theme.ink)
+                  .fixedSize(horizontal: false, vertical: true)
               }
-              Text(p.text).type(17, 24).foregroundStyle(Theme.ink)
             }
           }
+          .frame(maxHeight: 180, alignment: .top)
+          .clipped()
+          .mask(
+            LinearGradient(
+              stops: [.init(color: .black, location: 0.65), .init(color: .clear, location: 1)],
+              startPoint: .top, endPoint: .bottom))
         }
-        .textSelection(.enabled)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        Button(action: read) {
+          Row("Read it all", chevron: true)
+        }
+        .buttonStyle(.plain)
       } else {
         Text(state)
           .type(15, 20)
@@ -455,6 +477,21 @@ private struct TranscriptSection: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
+  }
+
+  /// "3 speakers · 10,890 words · Italian".
+  private func meta(_ t: Transcript) -> String {
+    var parts: [String] = []
+    let n = t.speakers.count
+    if n > 0 {
+      parts.append(
+        n == 1 ? String(localized: "1 speaker") : String(localized: "\(n) speakers"))
+    }
+    parts.append(String(localized: "\(t.wordCount.formatted()) words"))
+    if let code = t.language, let name = Locale.current.localizedString(forLanguageCode: code) {
+      parts.append(name)
+    }
+    return parts.joined(separator: " · ")
   }
 
   private var state: LocalizedStringResource {

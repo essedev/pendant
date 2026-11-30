@@ -85,6 +85,32 @@ private let closed = Date(timeIntervalSince1970: 1_800_000_000)
     #expect(SubmissionReading.decode(Data(#"{"status":"done"}"#.utf8)) == nil)
   }
 
+  @Test func keepsTheTimeOfEachTurnAndCountsSpeakersAndWords() {
+    let t = Transcript(segments: [
+      .init(speaker: "0", start: 1, text: "Ciao a tutti."),
+      .init(speaker: "0", start: 3, text: "Partiamo."),
+      .init(speaker: "1", start: 9, text: "Va bene così."),
+      .init(speaker: "0", start: 14, text: "Perfetto."),
+    ])
+    #expect(t.paragraphs.map(\.start) == [1, 9, 14])
+    #expect(t.speakers.count == 2)
+    #expect(t.wordCount == 8)
+    #expect(t.isTimed && !Transcript(text: "solo testo").isTimed)
+  }
+
+  @Test func findsTheQueryIgnoringCaseAndAccents() {
+    let paragraphs = [
+      Transcript.Paragraph(speaker: nil, text: "La consegna è il 12. Consegna confermata."),
+      Transcript.Paragraph(speaker: nil, text: "Niente qui."),
+      Transcript.Paragraph(speaker: nil, text: "Perché sì: PERCHE no."),
+    ]
+    let hits = TranscriptSearch.hits(of: "consegna", in: paragraphs)
+    #expect(hits.map(\.paragraph) == [0, 0])
+    #expect(String(paragraphs[0].text[hits[1].range]) == "Consegna")
+    #expect(TranscriptSearch.hits(of: "perche", in: paragraphs).count == 2)
+    #expect(TranscriptSearch.hits(of: "  ", in: paragraphs).isEmpty)
+  }
+
   @Test func showsTheWholeTextWithoutSegments() {
     #expect(Transcript(text: "  tutto qui ").paragraphs == [.init(speaker: nil, text: "tutto qui")])
     #expect(Transcript(text: " ").paragraphs.isEmpty)

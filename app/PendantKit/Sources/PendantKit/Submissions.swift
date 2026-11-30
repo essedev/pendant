@@ -102,8 +102,17 @@ public struct Transcript: Codable, Equatable, Sendable {
 
   /// A paragraph to show: one speaker's consecutive segments, joined.
   public struct Paragraph: Equatable, Sendable {
+    /// The speaker as the app names them.
     public let speaker: String?
     public let text: String
+    /// Seconds from the start of the conversation to the first segment, when the server says.
+    public let start: Double?
+
+    public init(speaker: String?, text: String, start: Double? = nil) {
+      self.speaker = speaker
+      self.text = text
+      self.start = start
+    }
   }
 
   public var text: String?
@@ -129,15 +138,62 @@ public struct Transcript: Codable, Equatable, Sendable {
         let text = s.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { continue }
         if let last = out.last, last.speaker == s.speakerName {
-          out[out.count - 1] = Paragraph(speaker: s.speakerName, text: last.text + " " + text)
+          out[out.count - 1] = Paragraph(
+            speaker: last.speaker, text: last.text + " " + text, start: last.start)
         } else {
-          out.append(Paragraph(speaker: s.speakerName, text: text))
+          out.append(Paragraph(speaker: s.speakerName, text: text, start: s.start))
         }
       }
       return out
     }
     let whole = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     return whole.isEmpty ? [] : [Paragraph(speaker: nil, text: whole)]
+  }
+}
+
+extension Transcript {
+  /// The speakers, in the order they first speak: the order of their colours.
+  public var speakers: [String] {
+    var seen: [String] = []
+    for p in paragraphs {
+      if let s = p.speaker, !seen.contains(s) { seen.append(s) }
+    }
+    return seen
+  }
+
+  /// The words of the transcript.
+  public var wordCount: Int {
+    paragraphs.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count }
+  }
+
+  /// Whether the paragraphs carry their time: segments with a start.
+  public var isTimed: Bool { paragraphs.contains { $0.start != nil } }
+}
+
+/// Finding a text in a transcript, ignoring case and accents, as a reader expects.
+public enum TranscriptSearch {
+  /// One occurrence: the paragraph and where in its text.
+  public struct Hit: Equatable, Sendable {
+    public let paragraph: Int
+    public let range: Range<String.Index>
+  }
+
+  /// Every occurrence of `query` in reading order; none for an empty query.
+  public static func hits(of query: String, in paragraphs: [Transcript.Paragraph]) -> [Hit] {
+    let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !q.isEmpty else { return [] }
+    var out: [Hit] = []
+    for (i, p) in paragraphs.enumerated() {
+      var from = p.text.startIndex
+      while from < p.text.endIndex,
+        let r = p.text.range(
+          of: q, options: [.caseInsensitive, .diacriticInsensitive], range: from..<p.text.endIndex)
+      {
+        out.append(Hit(paragraph: i, range: r))
+        from = r.upperBound
+      }
+    }
+    return out
   }
 }
 

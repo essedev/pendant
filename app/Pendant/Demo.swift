@@ -28,6 +28,8 @@ enum DemoScene: String, CaseIterable {
   case conversationSent = "conv.sent"
   case conversationCut = "conv.cut"
   case conversationTranscribing = "conv.transcribing"
+  case transcript
+  case transcriptSearch = "transcript.search"
   case settings
   case pagePendant = "page.pendant"
   case pagePendantOff = "page.pendant.off"
@@ -71,7 +73,7 @@ enum DemoScene: String, CaseIterable {
   var tab: AppModel.Tab {
     switch self {
     case .today, .yesterday, .emptyDay, .conversationLive, .conversationSent, .conversationCut,
-      .conversationTranscribing:
+      .conversationTranscribing, .transcript, .transcriptSearch:
       .today
     case .settings, .pagePendant, .pagePendantOff, .pageGestures, .pageOffline, .pageNotifications,
       .pageServer, .pageServerFail, .pageControls, .pageControlsGuide, .pageControlsPause,
@@ -106,9 +108,16 @@ enum DemoScene: String, CaseIterable {
     case .conversationSent: [Fixture.morning]
     case .conversationCut: [Fixture.cut]
     case .conversationTranscribing: [Fixture.latest]
+    case .transcript, .transcriptSearch: [Fixture.morning]
     default: []
     }
   }
+
+  /// The transcript page open over its conversation.
+  var opensTranscript: Bool { self == .transcript || self == .transcriptSearch }
+
+  /// The search typed on the transcript page.
+  var transcriptQuery: String? { self == .transcriptSearch ? "consegna" : nil }
 
   /// Days back on Oggi.
   var dayOffset: Int {
@@ -263,12 +272,101 @@ enum DemoScene: String, CaseIterable {
       op.transcript = Transcript(
         language: "it", duration: 2892,
         segments: [
-          .init(speaker: "0", text: "Allora, partiamo dal calendario delle consegne."),
-          .init(speaker: "0", text: "La prima è fissata per il 12, giusto?"),
           .init(
-            speaker: "1", text: "Sì, il 12. Ma la parte dei test la sposterei alla settimana dopo."
+            speaker: "0", start: 5,
+            text:
+              "Allora, partiamo dal calendario delle consegne, così fissiamo le date prima di tutto il resto."
           ),
-          .init(speaker: "0", text: "Va bene, allora la segno così e la riprendiamo lunedì."),
+          .init(speaker: "0", start: 116, text: "La prima consegna è fissata per il 12, giusto?"),
+          .init(
+            speaker: "1", start: 227,
+            text:
+              "Sì, il 12. Ma la parte dei test la sposterei alla settimana dopo, altrimenti la facciamo di corsa."
+          ),
+          .init(
+            speaker: "2", start: 339,
+            text:
+              "Sono d’accordo. Per i test servono almeno tre giorni pieni, e il 9 e il 10 sono già occupati dal rilascio dell’app."
+          ),
+          .init(
+            speaker: "0", start: 450,
+            text: "Va bene, allora la consegna resta il 12 e i test li mettiamo dal 15 al 17."),
+          .init(
+            speaker: "1", start: 561,
+            text:
+              "Bisogna avvisare il cliente però, perché nel contratto c’è scritto che i test sono compresi nella prima consegna."
+          ),
+          .init(
+            speaker: "0", start: 672,
+            text: "Giusto. Lo scrivo io stasera, con le date nuove e il motivo."),
+          .init(
+            speaker: "2", start: 784,
+            text: "Mettici anche che la seconda consegna non si sposta, così non si preoccupa."),
+          .init(
+            speaker: "1", start: 895,
+            text:
+              "Passiamo al budget? Abbiamo speso il sessanta per cento e siamo a metà del progetto."
+          ),
+          .init(
+            speaker: "0", start: 1006,
+            text:
+              "Il sessanta per cento è un po’ sopra, ma ci sono dentro le licenze dell’anno, che non si ripetono."
+          ),
+          .init(
+            speaker: "2", start: 1117,
+            text: "Se togliamo le licenze siamo intorno al quarantacinque, che è in linea."),
+          .init(
+            speaker: "1", start: 1229,
+            text:
+              "Allora lo scriviamo così nel resoconto: speso il sessanta, di cui quindici di licenze annuali."
+          ),
+          .init(
+            speaker: "2", start: 1340,
+            text:
+              "Poi c’è la questione del server di prova: è lento, e i test di carico lì non dicono niente."
+          ),
+          .init(
+            speaker: "1", start: 1451,
+            text:
+              "Possiamo prendere una macchina più grande solo per la settimana dei test e poi spegnerla."
+          ),
+          .init(speaker: "0", start: 1562, text: "Bene. Sulla consegna del 12, cosa manca ancora?"),
+          .init(
+            speaker: "1", start: 1673,
+            text:
+              "Mancano la pagina delle impostazioni e le traduzioni. Le impostazioni sono quasi finite."
+          ),
+          .init(
+            speaker: "2", start: 1785,
+            text: "Le traduzioni le faccio io, ma mi serve il testo definitivo entro giovedì."),
+          .init(
+            speaker: "0", start: 1896,
+            text:
+              "Giovedì è stretto. Facciamo mercoledì sera il testo congelato, e da lì niente modifiche."
+          ),
+          .init(
+            speaker: "2", start: 2007,
+            text: "Il cliente ha chiesto se si può esportare tutto in un foglio di calcolo."),
+          .init(
+            speaker: "0", start: 2118,
+            text: "Per la prima consegna no. Lo mettiamo nella lista per la seconda, con una stima."
+          ),
+          .init(
+            speaker: "0", start: 2230, text: "Torniamo alle date: la seconda consegna resta il 30?"),
+          .init(
+            speaker: "2", start: 2341,
+            text: "Il 30 sì, ma solo se il cliente ci manda i dati veri entro il 20."),
+          .init(
+            speaker: "0", start: 2452,
+            text:
+              "Questo va scritto chiaro nella mail di stasera. Senza dati entro il 20, il 30 non è garantito."
+          ),
+          .init(speaker: "1", start: 2563, text: "Lo aggiungo io alla bozza, poi la rileggi tu."),
+          .init(
+            speaker: "2", start: 2675, text: "Lunedì sono via, la riunione la facciamo martedì?"),
+          .init(
+            speaker: "0", start: 2786,
+            text: "Martedì alle dieci, e riprendiamo da qui. Grazie a tutti."),
         ])
       return op
     }
