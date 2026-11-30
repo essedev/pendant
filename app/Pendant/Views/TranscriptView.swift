@@ -10,91 +10,40 @@ struct TranscriptView: View {
   @State private var query = AppModel.shared.demo?.transcriptQuery ?? ""
   /// The result the reader is on.
   @State private var hitIndex = 0
-  /// The item at the top of the page: the scroll position, read and set.
+  /// The item at the top of the page: the scroll position, read and set. Only the timeline
+  /// reads it, so scrolling redraws the timeline and nothing else.
   @State private var position: Int?
   @State private var copied = false
+  /// Everything derived from the transcript, made once when the page opens: rebuilt at every
+  /// scroll step, it made scrolling stutter.
+  @State private var page: Prepared?
+  /// The results of the search, made again only when the query changes.
+  @State private var hits: [TranscriptSearch.Hit] = []
 
   var body: some View {
-    let transcript = conversation.submission?.transcript ?? Transcript()
-    let paragraphs = transcript.paragraphs
-    let speakers = transcript.speakers
-    let items = Self.items(paragraphs, conversation: conversation, timed: transcript.isTimed)
-    let hits = TranscriptSearch.hits(of: query, in: paragraphs)
-    let length = max(1, conversation.duration(now: model.now))
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        ForEach(items) { item in
-          switch item.kind {
-          case .turn(let index, let p):
-            TurnRow(
-              paragraph: p, time: p.start.map { conversation.start.addingTimeInterval($0) },
-              color: p.speaker.flatMap { speakers.firstIndex(of: $0) }.map(Theme.speaker),
-              hits: hits.enumerated().filter { $0.element.paragraph == index }
-                .map { ($0.element.range, $0.offset == hitIndex) })
-          case .bookmark(let date):
-            BookmarkRow(date: date)
-          }
-        }
-        Text("End of the conversation, \(Clock.time(conversation.end ?? model.now)).")
-          .type(13, 18)
-          .foregroundStyle(Theme.ink2)
-          .padding(.leading, TurnRow.margin)
-          .padding(.top, 20)
+    Group {
+      if let page {
+        content(page)
+      } else {
+        Color.clear
       }
-      .scrollTargetLayout()
-      .padding(.leading, Theme.Gutter.surface)
-      .padding(.trailing, transcript.isTimed ? Theme.Gutter.surface + TimelineRail.width : 24)
-      .padding(.bottom, 32)
-    }
-    .scrollPosition(id: $position, anchor: .top)
-    .overlay(alignment: .trailing) {
-      if transcript.isTimed {
-        // The page scrolls under the bars; the rail stays between them.
-        GeometryReader { geo in
-          TimelineRail(
-            length: length,
-            turns: paragraphs.compactMap { p in
-              p.start.map { ($0, p.speaker.flatMap { speakers.firstIndex(of: $0) } ?? 0) }
-            },
-            bookmarks: conversation.bookmarks.map { $0.timeIntervalSince(conversation.start) },
-            hits: hits.compactMap { paragraphs[$0.paragraph].start },
-            current: seconds(at: position, items: items),
-            start: conversation.start
-          ) { target in
-            position = Self.nearest(target, in: items)
-          }
-          .padding(.top, 8)
-          .padding(.bottom, geo.safeAreaInsets.bottom + 8)
-          .frame(maxWidth: .infinity, alignment: .trailing)
-          .padding(.trailing, 8)
-        }
-      }
-    }
-    .safeAreaBar(edge: .top) {
-      SearchField(query: $query, index: hitIndex, count: hits.count) { step in
-        guard !hits.isEmpty else { return }
-        hitIndex = (hitIndex + step + hits.count) % hits.count
-        jump(to: hits[hitIndex], in: items)
-      }
-    }
-    .onChange(of: query) {
-      hitIndex = 0
-      if let first = hits.first { jump(to: first, in: items) }
     }
     .onAppear {
-      if let first = hits.first { jump(to: first, in: items) }
+      if page == nil { page = Prepared(conversation, now: model.now) }
+      search(jump: true)
     }
+    .onChange(of: query) { search(jump: true) }
     .page("Transcript") {
       HStack(spacing: 0) {
         Button {
-          UIPasteboard.general.string = Self.plainText(paragraphs, start: conversation.start)
+          UIPasteboard.general.string = page?.plain
           copied = true
         } label: {
           Image(systemName: copied ? "checkmark" : "doc.on.doc")
             .frame(width: 44, height: 44)
         }
         .accessibilityLabel(Text("Copy the transcript"))
-        ShareLink(item: Self.plainText(paragraphs, start: conversation.start)) {
+        ShareLink(item: page?.plain ?? "") {
           Image(systemName: "square.and.arrow.up")
             .frame(width: 44, height: 44)
         }
@@ -107,18 +56,109 @@ struct TranscriptView: View {
     }
   }
 
-  private func jump(to hit: TranscriptSearch.Hit, in items: [Item]) {
-    withAnimation(.easeOut(duration: 0.25)) {
-      position =
-        items.first { if case .turn(hit.paragraph, _) = $0.kind { true } else { false } }?
-        .id
+  private func content(_ page: Prepared) -> some View {
+    let byParagraph = Dictionary(grouping: hits.enumerated(), by: { $0.element.paragraph })
+    return ScrollView {
+      LazyVStack(alignment: .leading, spacing: 0) {
+        ForEach(page.items) { item in
+          switch item.kind {
+          case .turn(let index, let p):
+            TurnRow(
+              paragraph: p, time: p.start.map { conversation.start.addingTimeInterval($0) },
+              color: p.speaker.flatMap { page.speakerIndex[$0] }.map(Theme.speaker),
+              hits: (byParagraph[index] ?? []).map { ($0.element.range, $0.offset == hitIndex) })
+          case .bookmark(let date):
+            BookmarkRow(date: date)
+          }
+        }
+        Text("End of the conversation, \(Clock.time(page.end)).")
+          .type(13, 18)
+          .foregroundStyle(Theme.ink2)
+          .padding(.leading, TurnRow.margin)
+          .padding(.top, 20)
+      }
+      .scrollTargetLayout()
+      .padding(.leading, Theme.Gutter.surface)
+      .padding(.trailing, page.timed ? Theme.Gutter.surface + TimelineRail.width : 24)
+      .padding(.bottom, 32)
+    }
+    .scrollPosition(id: $position, anchor: .top)
+    .overlay(alignment: .trailing) {
+      if page.timed {
+        // The page scrolls under the bars; the rail stays between them.
+        GeometryReader { geo in
+          TimelineRail(
+            page: page, hits: hits.compactMap { page.paragraphs[$0.paragraph].start },
+            start: conversation.start, position: $position
+          )
+          .padding(.top, 8)
+          .padding(.bottom, geo.safeAreaInsets.bottom + 8)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+          .padding(.trailing, 8)
+        }
+      }
+    }
+    .safeAreaBar(edge: .top) {
+      SearchField(query: $query, index: hitIndex, count: hits.count) { step in
+        guard !hits.isEmpty else { return }
+        hitIndex = (hitIndex + step + hits.count) % hits.count
+        jump(to: hits[hitIndex])
+      }
     }
   }
 
-  /// The time, from the conversation's start, of the item at the top.
-  private func seconds(at id: Int?, items: [Item]) -> Double {
-    guard let id, let item = items.first(where: { $0.id == id }) else { return 0 }
-    return item.seconds ?? 0
+  private func search(jump toFirst: Bool) {
+    guard let page else { return }
+    hits = TranscriptSearch.hits(of: query, in: page.paragraphs)
+    hitIndex = 0
+    if toFirst, let first = hits.first { jump(to: first) }
+  }
+
+  private func jump(to hit: TranscriptSearch.Hit) {
+    guard let page else { return }
+    withAnimation(.easeOut(duration: 0.25)) { position = page.itemID[hit.paragraph] }
+  }
+
+  /// What the page shows, derived once from the conversation.
+  struct Prepared {
+    let paragraphs: [Transcript.Paragraph]
+    let items: [Item]
+    /// Each speaker's place in the order of speaking: their colour.
+    let speakerIndex: [String: Int]
+    /// The item id of each paragraph.
+    let itemID: [Int: Int]
+    /// Every turn's start and speaker, for the timeline.
+    let turns: [(Double, Int)]
+    let bookmarks: [Double]
+    let timed: Bool
+    let length: Double
+    let end: Date
+    /// The text to copy or share.
+    let plain: String
+
+    init(_ c: Conversation, now: Date) {
+      let transcript = c.submission?.transcript ?? Transcript()
+      paragraphs = transcript.paragraphs
+      var index: [String: Int] = [:]
+      for p in paragraphs {
+        if let s = p.speaker, index[s] == nil { index[s] = index.count }
+      }
+      speakerIndex = index
+      timed = paragraphs.contains { $0.start != nil }
+      items = TranscriptView.items(paragraphs, conversation: c, timed: timed)
+      var ids: [Int: Int] = [:]
+      for item in items {
+        if case .turn(let i, _) = item.kind { ids[i] = item.id }
+      }
+      itemID = ids
+      turns = paragraphs.compactMap { p in
+        p.start.map { ($0, p.speaker.flatMap { index[$0] } ?? 0) }
+      }
+      bookmarks = c.bookmarks.map { $0.timeIntervalSince(c.start) }
+      length = max(1, c.duration(now: now))
+      end = c.end ?? now
+      plain = TranscriptView.plainText(paragraphs, start: c.start)
+    }
   }
 
   /// A row of the page.
@@ -205,7 +245,6 @@ private struct TurnRow: View {
         Text(highlighted)
           .type(17, 24)
           .foregroundStyle(Theme.ink)
-          .textSelection(.enabled)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
@@ -316,36 +355,50 @@ private struct SearchField: View {
 
 /// The conversation's length down the right edge: a mark per turn in its speaker's colour,
 /// the bookmarks, the search results, and where the reader is. Touched or dragged, the page
-/// jumps to that time, which shows beside the finger.
+/// jumps to that time, which shows beside the finger. The marks are drawn in one pass: a view
+/// each made long transcripts heavy to scroll.
 private struct TimelineRail: View {
   static let width: CGFloat = 22
-  let length: Double
-  /// Each turn's start and speaker.
-  let turns: [(Double, Int)]
-  let bookmarks: [Double]
+  let page: TranscriptView.Prepared
   let hits: [Double]
-  let current: Double
   let start: Date
-  let jump: (Double) -> Void
+  @Binding var position: Int?
   @State private var dragging: Double?
 
+  /// Seconds from the start of the item at the top.
+  private var current: Double {
+    guard let position, let item = page.items.first(where: { $0.id == position }) else { return 0 }
+    return item.seconds ?? 0
+  }
+
   var body: some View {
+    let length = page.length
     GeometryReader { geo in
       let h = geo.size.height
       let y = { (s: Double) in CGFloat(min(1, max(0, s / length))) * h }
       ZStack(alignment: .topLeading) {
-        Capsule().fill(Theme.tickEmpty).frame(width: 4, height: h).offset(x: 9)
-        ForEach(Array(turns.enumerated()), id: \.offset) { _, turn in
-          RoundedRectangle(cornerRadius: 2)
-            .fill(Theme.speaker(turn.1))
-            .frame(width: 4, height: max(3, h * 0.01))
-            .offset(x: 9, y: y(turn.0))
-        }
-        ForEach(Array(bookmarks.enumerated()), id: \.offset) { _, b in
-          Capsule().fill(Theme.ink).frame(width: 16, height: 3).offset(x: 3, y: y(b) - 1.5)
-        }
-        ForEach(Array(hits.enumerated()), id: \.offset) { _, s in
-          Capsule().fill(Theme.searchHitCurrent).frame(width: 6, height: 3).offset(y: y(s) - 1.5)
+        Canvas { ctx, size in
+          ctx.fill(
+            Path(roundedRect: CGRect(x: 9, y: 0, width: 4, height: size.height), cornerRadius: 2),
+            with: .color(Theme.tickEmpty))
+          let mark = max(3, size.height * 0.01)
+          for (s, speaker) in page.turns {
+            ctx.fill(
+              Path(roundedRect: CGRect(x: 9, y: y(s), width: 4, height: mark), cornerRadius: 2),
+              with: .color(Theme.speaker(speaker)))
+          }
+          for b in page.bookmarks {
+            ctx.fill(
+              Path(
+                roundedRect: CGRect(x: 3, y: y(b) - 1.5, width: 16, height: 3), cornerRadius: 1.5),
+              with: .color(Theme.ink))
+          }
+          for s in hits {
+            ctx.fill(
+              Path(
+                roundedRect: CGRect(x: 0, y: y(s) - 1.5, width: 6, height: 3), cornerRadius: 1.5),
+              with: .color(Theme.searchHitCurrent))
+          }
         }
         RoundedRectangle(cornerRadius: 10)
           .strokeBorder(Theme.ink3, lineWidth: 1.5)
@@ -384,5 +437,10 @@ private struct TimelineRail: View {
       let step = length / 10
       jump(direction == .increment ? min(length, current + step) : max(0, current - step))
     }
+  }
+
+  private func jump(_ seconds: Double) {
+    let target = TranscriptView.nearest(seconds, in: page.items)
+    if target != position { position = target }
   }
 }
