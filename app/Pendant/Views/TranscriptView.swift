@@ -83,6 +83,8 @@ struct TranscriptView: View {
       .padding(.bottom, 32)
     }
     .scrollPosition(id: $position, anchor: .top)
+    // The timeline is the scroll bar: the system's one beside it would look doubled.
+    .scrollIndicators(page.timed ? .hidden : .automatic)
     .overlay(alignment: .trailing) {
       if page.timed {
         // The page scrolls under the bars; the rail stays between them.
