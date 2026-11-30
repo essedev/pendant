@@ -4,7 +4,7 @@ import PendantKit
 
 /// The WebSocket to the server's `audio_stream` for one conversation at a time.
 ///
-/// Speaks the base of the protocol, the Omi app's (docs/protocol.md): PCM frames,
+/// Speaks the base of the protocol, the Omi app's (docs/PROTOCOL.md): PCM frames,
 /// `CloseStream` to end a conversation, a ping to keep Cloudflare from closing an idle
 /// connection. Audio waits as Opus in a spool and is decoded only when sent, so a network
 /// outage loses nothing until the spool is full.

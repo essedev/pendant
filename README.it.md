@@ -33,7 +33,7 @@ L'interfaccia è in inglese e in italiano, secondo la lingua del telefono.
   fra le app, e anche l'app Omi riceverebbe l'audio).
 - Un iPhone con iOS 26 e un Mac con Xcode; basta un account Apple gratuito, ma allora l'app
   scade dopo 7 giorni.
-- Un server che parli [il protocollo](docs/protocol.md): come minimo frame PCM su un
+- Un server che parli [il protocollo](docs/PROTOCOL.md): come minimo frame PCM su un
   WebSocket con un token e `CloseStream` per chiudere una conversazione; trascrizioni di
   ritorno, cancellazione e audio offline del ciondolo sono aggiunte che il server dichiara.
   Chi mantiene il progetto lo fa girare su Nexus, una piattaforma dati personale.

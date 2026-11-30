@@ -33,7 +33,7 @@ The interface is in English and Italian, following the phone's language.
   between apps, and the Omi app would get the audio too).
 - An iPhone on iOS 26 and a Mac with Xcode; a free Apple account is enough, but the app then
   expires after 7 days.
-- A server that speaks [the protocol](docs/protocol.md): at the least PCM frames over a
+- A server that speaks [the protocol](docs/PROTOCOL.md): at the least PCM frames over a
   WebSocket with a token and `CloseStream` to end a conversation; transcripts back, deletion
   and the pendant's offline audio are additions a server declares. The maintainer runs it on
   Nexus, a personal data platform.

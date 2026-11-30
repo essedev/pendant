@@ -1,7 +1,7 @@
 import Foundation
 
 /// The audio the pendant records to its memory while away from the phone, and what the app does
-/// with it (docs/protocol.md, `offline`; DECISIONS, "Offline audio from the pendant's memory").
+/// with it (docs/PROTOCOL.md, `offline`; DECISIONS, "Offline audio from the pendant's memory").
 ///
 /// The firmware writes to its memory only while disconnected and streams only while connected,
 /// so offline audio never repeats the live stream. The app reads the memory, cuts it into pieces

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import PendantKit
 
-/// Brings the audio the pendant recorded in its memory to the server (docs/protocol.md,
+/// Brings the audio the pendant recorded in its memory to the server (docs/PROTOCOL.md,
 /// `offline`; ARCHITECTURE, "Audio custody"; DECISIONS, "Offline audio from the pendant's
 /// memory").
 ///

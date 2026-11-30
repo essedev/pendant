@@ -307,7 +307,7 @@ protocol was read): they come from the firmware code, the app does not choose th
 
 ## Server contract
 
-The protocol is in [protocol.md](protocol.md): a base every server implements (WebSocket,
+The protocol is in [PROTOCOL.md](PROTOCOL.md): a base every server implements (WebSocket,
 PCM, `CloseStream`) and additions a server declares in `Hello` (`submission`, `delete`,
 `offline`, `mark`). Today the server is Nexus's `audio_stream`. The app's side:
 

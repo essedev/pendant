@@ -15,7 +15,7 @@ firmware updates. The earlier DIY pendant on ESP32-S3 is superseded and lives in
 
 - `docs/ARCHITECTURE.md`: flow, the firmware's Bluetooth protocol, app components, audio
   custody, configuration, pendant checks, risks.
-- `docs/protocol.md`: the server protocol, base and additions, for anyone writing a server.
+- `docs/PROTOCOL.md`: the server protocol, base and additions, for anyone writing a server.
   A change to it goes there first, then into the app and the server.
 - `docs/DECISIONS.md`: choices made and why (superseded ones in `docs/decisions-archive.md`).
   `docs/ROADMAP.md`: milestones and open questions.

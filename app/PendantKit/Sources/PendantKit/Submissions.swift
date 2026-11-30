@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the app handed the server, as a long-running operation the server returns: today the
-/// transcription of a conversation (docs/protocol.md, `submission`, and DECISIONS
+/// transcription of a conversation (docs/PROTOCOL.md, `submission`, and DECISIONS
 /// "Transcript back from the server"). Nexus calls it a Submission, and so does the protocol.
 ///
 /// The server announces it on the WebSocket as soon as the stream opens; the app reads it with
