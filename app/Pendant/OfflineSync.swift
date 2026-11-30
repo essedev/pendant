@@ -30,6 +30,8 @@ final class OfflineSync {
       case pending
       /// For the user to decide: the app did not know what it was doing when it was recorded.
       case asking
+      /// The server refused it for good (422, 413): sending it again would fail again.
+      case rejected
     }
     let id: UUID
     let key: String
@@ -280,7 +282,24 @@ final class OfflineSync {
       let (data, response) = try await session.data(for: request)
       let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       log.record("offlineUpload", "\(piece.key), HTTP \(status)")
-      guard status == 200 || status == 201 else {
+      switch status {
+      case 200, 201:
+        break
+      case 409:
+        // The server is still working on the same key: ask again when it says.
+        let wait =
+          (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
+          .flatMap(Double.init) ?? capture.config.reconnectMaxDelay
+        problem = String(localized: "The server is still working on this piece.")
+        Task { [weak self] in
+          try? await Task.sleep(for: .seconds(wait))
+          self?.startUploads()
+        }
+        return false
+      case 413, 422:
+        reject(piece, Self.reason(data) ?? String(localized: "The server refused this piece."))
+        return true
+      default:
         fail(
           piece,
           status == 401
@@ -321,6 +340,29 @@ final class OfflineSync {
       manifest.pieces[i].lastError = reason
     }
     save()
+  }
+
+  /// The server will not take a piece: it stays on the phone for the user to delete.
+  private func reject(_ piece: Piece, _ reason: String) {
+    guard let i = manifest.pieces.firstIndex(where: { $0.id == piece.id }) else { return }
+    manifest.pieces[i].state = .rejected
+    manifest.pieces[i].lastError = reason
+    log.record("offlineRejected", "\(piece.key), \(reason)")
+    save()
+  }
+
+  /// Deletes a piece the user gave up on.
+  func discard(_ id: UUID) {
+    guard let piece = manifest.pieces.first(where: { $0.id == id }) else { return }
+    delete(piece, reason: "deleted by the user")
+  }
+
+  /// The reason in an error answer, `{"error": {"message": …}}`.
+  static func reason(_ data: Data) -> String? {
+    guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let error = object["error"] as? [String: Any]
+    else { return nil }
+    return error["message"] as? String
   }
 
   private func delete(_ piece: Piece, reason: String) {

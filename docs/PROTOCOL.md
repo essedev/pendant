@@ -158,8 +158,7 @@ The app always offers, next to it, removing the conversation from the phone only
 
 Away from the phone, the pendant records to its own memory (firmware 3.0.21: only while
 disconnected, so this audio never repeats the stream). When it comes back the app downloads it,
-deletes what was recorded while the app was paused, and uploads the rest in pieces. Status:
-**draft**, the first server implementation is in progress (30/11/2026).
+deletes what was recorded while the app was paused, and uploads the rest in pieces.
 
 **Upload**: `POST <offline_url>` (default `/api/audio-stream/offline`), same token, with:
 
@@ -193,8 +192,8 @@ The server puts the silences back, so that the times in the transcript are the r
 `continues`, when present, is the submission of the conversation the piece fills: the pendant
 went away while recording and this is what it recorded meanwhile. The server places the audio
 inside that conversation at its time (transcribing it again if needed). If it cannot, the
-submission expired or was deleted, it makes a new conversation instead: the upload never fails
-for this.
+submission is malformed, expired, deleted or failed, it makes a new conversation instead: the
+upload never fails for this.
 
 **Answer**: `201` for a new piece, `200` for a key already received, with the same body as then:
 
@@ -203,15 +202,24 @@ for this.
 ```
 
 `continued` is `true` when the piece went into the conversation it continues. The app then reads
-the transcript as for any conversation.
+the transcript as for any conversation. The server answers at once and may place the audio later:
+a conversation already transcribed goes back to `running` until its new transcript is ready, with
+the same submission id.
 
-| Error | Meaning |
-|---|---|
-| 401 | Token |
-| 413 | Piece too long: the server declares its limit in `offline_max_seconds` and the app cuts pieces to it |
-| 422 | Malformed, with the reason |
+A key already received gets the same answer as the first time, even if the user has since deleted
+the conversation: the answer names the old submission, which then reads as 404. Sending a piece
+again never brings a deleted conversation back.
 
-The app keeps each piece on the phone until it gets `200` or `201`.
+| Error | Meaning | The app |
+|---|---|---|
+| 401 | Token | Waits and tries again |
+| 409 | The same key is still being processed | Tries again after `Retry-After` |
+| 411 | No `Content-Length` | (the app always sends it) |
+| 413 | Piece too long: over `offline_max_seconds` in real time (`ended_at - started_at`) or in audio (frames × 20 ms), or a body over the server's size limit (Nexus: 32 MB) | Keeps it as refused, for the user to delete |
+| 422 | Malformed, with the reason in `{"error": {"message": …}}`: missing or too long key (over 255 characters), the same key with different metadata, an Ogg that is not Opus or whose length differs from the spans by more than a second, a time without a zone, `ended_at` not after `started_at`, `seq_last` before `seq_first`, a span outside `[started_at, ended_at]` (with a second of tolerance) | Keeps it as refused, for the user to delete |
+
+A refused key is free again: the same piece, corrected, can be sent with it. The app keeps each
+piece on the phone until it gets `200` or `201`, and cuts pieces a second under the limit.
 
 ## `mark`: bookmarks
 

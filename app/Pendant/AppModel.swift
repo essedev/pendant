@@ -462,6 +462,7 @@ final class AppModel {
     }
     s.toSend = offline.pieces.filter { $0.state == .pending }
     s.asking = offline.pieces.filter { $0.state == .asking }
+    s.rejected = offline.pieces.filter { $0.state == .rejected }
     s.problem = offline.problem
     s.lastSync = offline.lastSync
     s.deletedSeconds = offline.deletedSeconds
@@ -477,6 +478,11 @@ final class AppModel {
   func decideOffline(_ ids: [UUID], send: Bool) {
     guard demo == nil else { return }
     for id in ids { offline.decide(id, send: send) }
+  }
+
+  /// Deletes a piece the server refused.
+  func discardOffline(_ id: UUID) {
+    if demo == nil { offline.discard(id) }
   }
 
   /// Tries the waiting uploads again.

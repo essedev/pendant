@@ -240,7 +240,9 @@ public enum OfflinePlan {
       let a = action(for: p)
       if let last = current.last {
         let gap = p.time.timeIntervalSince(last.time)
-        let length = p.time.timeIntervalSince(current[0].time)
+        // The piece's span starts a packet before its first time and ends at its last: keep a
+        // second of margin under the limit, which the server checks on both.
+        let length = p.time.timeIntervalSince(current[0].time) + 1
         if a != currentAction || gap > config.offlinePieceGap || length > maxSeconds
           || away.window(at: p.time) != away.window(at: last.time)
         {

@@ -13,6 +13,8 @@ struct OfflineStatus: Equatable {
   var toSend: [OfflineSync.Piece] = []
   /// Pieces recorded when the app did not know what it was doing: the user decides.
   var asking: [OfflineSync.Piece] = []
+  /// Pieces the server refused for good, with its reason: the user deletes them.
+  var rejected: [OfflineSync.Piece] = []
   /// Why the last upload failed.
   var problem: String?
   var lastSync: Date?
@@ -85,6 +87,7 @@ struct OfflineCard: View {
 struct OfflinePage: View {
   @Environment(AppModel.self) private var model
   @State private var deciding: OfflineSync.Piece?
+  @State private var rejecting: OfflineSync.Piece?
 
   var body: some View {
     @Bindable var model = model
@@ -141,6 +144,17 @@ struct OfflinePage: View {
             value: s.toSend.isEmpty
               ? "nothing"
               : "\(DurationFormat.words(s.toSendSeconds)) in \(s.toSend.count) pieces")
+          ForEach(s.rejected) { piece in
+            Button {
+              rejecting = piece
+            } label: {
+              Row(
+                .verbatim("\(Clock.time(piece.startedAt)) – \(Clock.time(piece.endedAt))"),
+                subtitle: .verbatim(piece.lastError ?? ""),
+                value: "refused", warn: true, chevron: true)
+            }
+            .buttonStyle(.plain)
+          }
           ForEach(s.asking) { piece in
             Button {
               deciding = piece
@@ -169,6 +183,16 @@ struct OfflinePage: View {
           Button("Cancel", role: .cancel) {}
         } message: { _ in
           Text("The app doesn’t know whether it was recording or paused at that time.")
+        }
+        .confirmationDialog(
+          "The server refused this piece",
+          isPresented: Binding(get: { rejecting != nil }, set: { if !$0 { rejecting = nil } }),
+          titleVisibility: .visible, presenting: rejecting
+        ) { piece in
+          Button("Delete it", role: .destructive) { model.discardOffline(piece.id) }
+          Button("Cancel", role: .cancel) {}
+        } message: { piece in
+          Text(verbatim: piece.lastError ?? "")
         }
       }
       .padding(.top, 8)

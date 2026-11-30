@@ -23,9 +23,9 @@ hours is still to be measured in use (`ARCHITECTURE.md #Pendant checks`).
   judged by what the app was doing (recording: sent, the first piece inside the interrupted
   conversation; paused: deleted; unknown: asked), uploaded as Ogg Opus with an idempotency
   key, kept on the phone until confirmed, shown on Adesso, Oggi and in Audio offline. The
-  parser and the Ogg file are checked on a real dump of the memory. Still to do: the Nexus
-  side (requested), then on the pendant how long an hour takes to download and whether the
-  download holds alongside the live audio.
+  parser and the Ogg file are checked on a real dump of the memory. The Nexus side is done
+  (30/11, not yet deployed). Still to do: on the pendant, how long an hour takes to download
+  and whether the download holds alongside the live audio.
 - [ ] M10 Notes by taps: opening and closing, voice check, sent to the server as a note.
 
 After M10, two weeks of use, then the choice: keep Omi (and the $99 Apple account) or switch to

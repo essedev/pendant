@@ -4276,6 +4276,16 @@
         }
       }
     },
+    "The server is still working on this piece." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server sta ancora lavorando su questo pezzo."
+          }
+        }
+      }
+    },
     "The server is transcribing it." : {
       "localizations" : {
         "it" : {
@@ -4342,6 +4352,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il server non ha riconosciuto parlato."
+          }
+        }
+      }
+    },
+    "The server refused this piece" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server ha rifiutato questo pezzo"
+          }
+        }
+      }
+    },
+    "The server refused this piece." : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server ha rifiutato questo pezzo."
           }
         }
       }
@@ -5252,6 +5282,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "registrato"
+          }
+        }
+      }
+    },
+    "refused" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rifiutato"
           }
         }
       }
