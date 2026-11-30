@@ -142,7 +142,13 @@ final class AppModel {
     // Before M9 "Send" could not be chosen, so a saved "Leave it" was the old default, not a
     // choice: once, it becomes Send.
     if demo == nil, !UserDefaults.standard.bool(forKey: Self.offlineSendKey) {
-      if config.offlinePolicy == .keep { config.offlinePolicy = .send }
+      if config.offlinePolicy == .keep {
+        config.offlinePolicy = .send
+        // `didSet` does not run in `init`: without this the next launch reads "Leave it" again.
+        if let data = try? JSONEncoder().encode(config) {
+          UserDefaults.standard.set(data, forKey: Self.configKey)
+        }
+      }
       UserDefaults.standard.set(true, forKey: Self.offlineSendKey)
     }
     self.config = config
