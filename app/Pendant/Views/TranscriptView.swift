@@ -59,7 +59,9 @@ struct TranscriptView: View {
   private func content(_ page: Prepared) -> some View {
     let byParagraph = Dictionary(grouping: hits.enumerated(), by: { $0.element.paragraph })
     return ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
+      // A plain stack, measured once: a lazy one places rows of very different heights by an
+      // estimate, and a fast scroll drew them on top of each other.
+      VStack(alignment: .leading, spacing: 0) {
         ForEach(page.items) { item in
           switch item.kind {
           case .turn(let index, let p):
