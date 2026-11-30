@@ -105,6 +105,12 @@ final class AppModel {
   private let probe = ServerProbe()
   private let activities: LiveActivityController
   private var batteryWarned = false
+  /// The user dismissed the low battery notice: it stays hidden until the pendant charges.
+  private var batteryNoticeDismissed = UserDefaults.standard.bool(
+    forKey: AppModel.batteryDismissedKey)
+  {
+    didSet { UserDefaults.standard.set(batteryNoticeDismissed, forKey: Self.batteryDismissedKey) }
+  }
   /// The connection whose ring was last cleared, so a connection clears it once.
   private var clearedRingFor: Date?
   private var published: SharedState?
@@ -116,6 +122,7 @@ final class AppModel {
   private static let configKey = "pendant.configuration"
   private static let onboardedKey = "pendant.onboarded"
   private static let firmwareDismissedKey = "pendant.firmwareNoticeDismissed"
+  private static let batteryDismissedKey = "pendant.batteryNoticeDismissed"
 
   private init() {
     let arguments = ProcessInfo.processInfo.arguments
@@ -284,7 +291,7 @@ final class AppModel {
     i.bluetoothOff = s.mode == .bluetoothOff
     i.tokenRejected = s.serverState == .tokenRejected
     i.queueFill = s.queuedSeconds / config.spoolSeconds
-    i.batteryPercent = s.charging ? nil : s.battery
+    i.batteryPercent = s.charging || (demo == nil && batteryNoticeDismissed) ? nil : s.battery
     i.batteryThreshold = config.batteryThreshold
     if let firmware = s.firmware {
       i.firmwareSupported =
@@ -307,6 +314,8 @@ final class AppModel {
     switch notice {
     case .firmwareUnsupported:
       UserDefaults.standard.set(link.firmware, forKey: Self.firmwareDismissedKey)
+    case .batteryLow:
+      batteryNoticeDismissed = true
     default: break
     }
   }
@@ -568,6 +577,7 @@ final class AppModel {
   private func battery(_ level: Int) {
     if level >= config.batteryThreshold + 5 || link.charging == true {
       batteryWarned = false
+      if batteryNoticeDismissed { batteryNoticeDismissed = false }
       notifier.cancel(.batteryLow)
       return
     }

@@ -352,7 +352,7 @@ struct HomeNoticeCard: View {
       return (
         "Pendant battery at \(s.battery ?? 0)%",
         "Charge it as soon as you can. When it’s off it records nothing, not even to its own memory.",
-        []
+        [("Got it", { model.dismiss(.batteryLow) })]
       )
     case .firmwareUnsupported:
       let supported = SupportedFirmware.versions.sorted().joined(separator: ", ")
