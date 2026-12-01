@@ -64,9 +64,19 @@ final class OfflineSync {
     /// The first packet of the read whose bytes are in the read file, until they are cut into
     /// pieces.
     var readingFrom: UInt64?
+    /// The last piece of the previous read, kept to go on in the next one.
+    var carry: Carry?
     var lastSync: Date?
     var lastDeleted: Date?
     var deletedSeconds: Double = 0
+    /// Offline audio deleted because it had no speech, in total.
+    var speechlessSeconds: Double = 0
+  }
+
+  /// Packets kept on the phone from `from` on, in a file of their own.
+  private struct Carry: Codable {
+    let from: UInt64
+    let file: String
   }
 
   private(set) var activity: Activity = .idle
@@ -77,6 +87,8 @@ final class OfflineSync {
   /// The offline audio recorded in pause and deleted, in total, and the last time.
   var deletedSeconds: Double { manifest.deletedSeconds }
   var lastDeleted: Date? { manifest.lastDeleted }
+  /// The offline audio deleted because it had no speech, in total.
+  var speechlessSeconds: Double { manifest.speechlessSeconds }
   /// Why the last upload failed, when it did.
   private(set) var problem: String?
 
@@ -94,6 +106,8 @@ final class OfflineSync {
   private var readFrom: UInt64?
   private var lastWrite: UInt64 = 0
   private var uploadTask: Task<Void, Never>?
+  /// A read is being cut into pieces and checked for speech, off the main thread.
+  private var planning = false
   private static let timeout: TimeInterval = 120
 
   private static let directory: URL = {
@@ -104,6 +118,7 @@ final class OfflineSync {
   }()
   private static let manifestURL = directory.appending(path: "manifest.json")
   private static let readURL = directory.appending(path: "read.bin")
+  private static func carryURL(_ carry: Carry) -> URL { directory.appending(path: carry.file) }
 
   init(
     link: DeviceLink, capture: CaptureCoordinator, log: ProbeLog,
@@ -162,7 +177,8 @@ final class OfflineSync {
   /// The app stopped during a read: what reached the file is the only copy left, so it is cut
   /// into pieces before anything else. It waits for the pendant, whose id goes in the keys.
   private func recoverRead() {
-    guard let from = manifest.readingFrom, link.ready, !link.storageReading, activity == .idle
+    guard let from = manifest.readingFrom, link.ready, !link.storageReading, activity == .idle,
+      !planning
     else { return }
     readStart = from
     readEnd = from
@@ -171,7 +187,7 @@ final class OfflineSync {
 
   private func startReadIfDue(force: Bool = false) {
     let config = capture.config
-    guard link.ready, !link.storageReading, link.ringRead == nil, activity == .idle,
+    guard link.ready, !link.storageReading, link.ringRead == nil, activity == .idle, !planning,
       config.offlinePolicy == .send, serverTakesOffline, let info = link.ringInfo
     else { return }
     guard force || !capture.controller.recording || config.offlineReadWhileRecording else {
@@ -186,6 +202,7 @@ final class OfflineSync {
     }
     guard info.writeSeq > start else {
       readFrom = nil
+      flushCarry()
       return
     }
     let chunk = UInt64(max(1, config.offlineReadChunk / StoredPackets.packetSeconds))
@@ -236,32 +253,132 @@ final class OfflineSync {
   private func readEnded(complete: Bool) {
     try? readFile?.close()
     readFile = nil
-    activity = .idle
-    let data = (try? Data(contentsOf: Self.readURL)) ?? Data()
-    try? FileManager.default.removeItem(at: Self.readURL)
-    let packets = StoredPackets.parse(data, firstSeq: readStart)
-    log.record(
-      "offlineReadEnd", "\(complete ? "complete" : "cut short"), \(packets.count) packets")
-    manifest.readingFrom = nil
-    guard let lastSeq = packets.last?.seq else {
-      if complete { manifest.cursor = readEnd }
-      save()
-      return
+    let size = StoredPackets.packetBytes
+    let raw = (try? Data(contentsOf: Self.readURL)) ?? Data()
+    let read = UInt64(raw.count / size)
+    log.record("offlineReadEnd", "\(complete ? "complete" : "cut short"), \(read) packets")
+    // Whole packets only, so a tail kept for the next read joins it at a packet boundary.
+    var data = Data(raw.prefix(Int(read) * size))
+    var first = readStart
+    var parts: [Part] = []
+    if let carry = manifest.carry, let carried = try? Data(contentsOf: Self.carryURL(carry)) {
+      if carry.from + UInt64(carried.count / size) == readStart {
+        data = carried + data
+        first = carry.from
+      } else {
+        // The memory moved past the kept tail (a few packets lost): it closes on its own.
+        parts.append(Part(data: carried, first: carry.from, holdTail: false))
+      }
     }
-    plan(packets)
-    manifest.cursor = complete ? max(readEnd, lastSeq + 1) : lastSeq + 1
-    save()
-    // Everything read is now on the phone or judged: the memory may overwrite it.
-    if link.ready { link.advanceStorage(to: manifest.cursor ?? lastSeq + 1) }
-    startUploads()
+    let cursor = complete ? max(readEnd, readStart + read) : readStart + read
+    // With more memory to read, the last piece may go on in the next read: it waits here.
+    parts.append(Part(data: data, first: first, holdTail: cursor < lastWrite))
+    plan(parts, cursor: cursor, advance: read > 0)
   }
 
-  private func plan(_ packets: [StoredPacket]) {
+  /// The tail kept for a next read that will not come (the memory has nothing more): it is
+  /// cut into pieces on its own.
+  private func flushCarry() {
+    guard let carry = manifest.carry, !planning,
+      let carried = try? Data(contentsOf: Self.carryURL(carry))
+    else { return }
+    plan(
+      [Part(data: carried, first: carry.from, holdTail: false)],
+      cursor: manifest.cursor ?? carry.from, advance: false)
+  }
+
+  /// Packets to cut into pieces: the bytes from `first`, and whether to keep the last piece.
+  private struct Part: Sendable {
+    let data: Data
+    let first: UInt64
+    let holdTail: Bool
+  }
+
+  /// The pieces of a part and their seconds of speech, and the first packet of the kept tail.
+  private typealias Judged = (pieces: [(piece: OfflinePiece, speech: Double?)], tail: UInt64?)
+
+  /// Cuts packets into pieces, checks them for speech off the main thread, then keeps on the
+  /// phone what goes to the server, the tail held for the next read, and the new cursor.
+  /// Until then the read file and the old tail stay on disk: a crash replays this from them.
+  private func plan(_ parts: [Part], cursor: UInt64, advance: Bool) {
+    planning = true
     let config = capture.config
-    let pieces = OfflinePlan.pieces(
-      packets, away: capture.away, config: config, serverMax: server().offlineMaxSeconds)
+    let away = capture.away
+    let serverMax = server().offlineMaxSeconds
+    Task { [weak self] in
+      let judged = await Task.detached(priority: .utility) {
+        parts.map { Self.judge($0, away, config, serverMax) }
+      }.value
+      self?.keep(judged, parts: parts, cursor: cursor, advance: advance)
+    }
+  }
+
+  /// The pieces of a read and, for those that would go to the server, their seconds of speech;
+  /// with `holdTail`, the last piece is left out and its first packet returned.
+  nonisolated private static func judge(
+    _ part: Part, _ away: AwayLog, _ config: Configuration, _ serverMax: Double?
+  ) -> Judged {
+    var pieces = OfflinePlan.pieces(
+      StoredPackets.parse(part.data, firstSeq: part.first), away: away, config: config,
+      serverMax: serverMax)
+    let tail = part.holdTail ? pieces.popLast()?.seqFirst : nil
+    return (
+      pieces.map { p in
+        guard p.action != .discard, config.offlineMinSpeech > 0 else { return (p, nil) }
+        return (
+          p, SpeechCheck.seconds(frames: p.frames, confidence: config.offlineSpeechConfidence)
+        )
+      }, tail
+    )
+  }
+
+  private func keep(_ judged: [Judged], parts: [Part], cursor: UInt64, advance: Bool) {
+    for result in judged { store(result.pieces) }
+    let oldCarry = manifest.carry
+    manifest.carry = nil
+    for (result, part) in zip(judged, parts) {
+      guard let tail = result.tail else { continue }
+      let tailData = Data(part.data.dropFirst(Int(tail - part.first) * StoredPackets.packetBytes))
+      // A new file each time: the old tail stays valid until the manifest names the new one.
+      let carry = Carry(from: tail, file: "carry-\(UUID().uuidString).bin")
+      do {
+        try tailData.write(to: Self.carryURL(carry), options: .atomic)
+        manifest.carry = carry
+      } catch {
+        // Not kept for the next read: cut it into pieces now rather than lose it.
+        log.record("offlineSaveFailed", error.localizedDescription)
+        store(
+          Self.judge(
+            Part(data: tailData, first: tail, holdTail: false), capture.away, capture.config,
+            server().offlineMaxSeconds
+          ).pieces)
+      }
+    }
+    manifest.cursor = cursor
+    manifest.readingFrom = nil
+    save()
+    try? FileManager.default.removeItem(at: Self.readURL)
+    if let old = oldCarry { try? FileManager.default.removeItem(at: Self.carryURL(old)) }
+    planning = false
+    activity = .idle
+    // Everything read is now on the phone or judged: the memory may overwrite it.
+    if advance, link.ready { link.advanceStorage(to: cursor) }
+    startUploads()
+    // Nothing to send (all silence or kept as the tail): the next read starts here.
+    if uploadTask == nil { startReadIfDue() }
+  }
+
+  /// Keeps the pieces that go to the server or to the user as Ogg files in the manifest, and
+  /// deletes those recorded in pause or without speech.
+  private func store(_ pieces: [(piece: OfflinePiece, speech: Double?)]) {
+    let config = capture.config
     let device = link.pendantID ?? "pendant"
-    for p in pieces {
+    for (p, speech) in pieces {
+      if let speech, speech < config.offlineMinSpeech {
+        manifest.speechlessSeconds += p.seconds
+        log.record("offlineDeleted", "\(p.seqFirst)-\(p.seqLast), \(speech) s of speech")
+        continue
+      }
       switch p.action {
       case .discard:
         manifest.deletedSeconds += p.seconds

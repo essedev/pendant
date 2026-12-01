@@ -107,6 +107,11 @@ public struct Configuration: Codable, Equatable, Sendable {
   /// Seconds of audio downloaded from the memory in one read: each read is cut into pieces and
   /// saved before the next, so a long memory never sits whole in the phone's memory.
   public var offlineReadChunk: Double
+  /// Seconds of speech a piece of offline audio needs to be sent: with less, the pendant only
+  /// heard noise (a click, a cough, a night of silence) and the piece is deleted. 0 sends all.
+  public var offlineMinSpeech: Double
+  /// Confidence, 0 to 1, from which the system's sound classifier counts a second as speech.
+  public var offlineSpeechConfidence: Double
   /// Receive the transcripts the server announces and keep them with the conversations on the
   /// phone. Off, the app reads nothing back and forgets the transcripts it has.
   public var transcripts: Bool
@@ -199,6 +204,8 @@ public struct Configuration: Codable, Equatable, Sendable {
     offlinePieceGap = 300
     offlinePieceMax = 1800
     offlineReadChunk = 1800
+    offlineMinSpeech = 1
+    offlineSpeechConfidence = 0.5
     transcripts = true
     transcriptCheckFirst = 60
     transcriptCheckMax = 900
@@ -294,6 +301,9 @@ public struct Configuration: Codable, Equatable, Sendable {
     offlinePieceGap = number(.offlinePieceGap, d.offlinePieceGap, 30...3600)
     offlinePieceMax = number(.offlinePieceMax, d.offlinePieceMax, 60...7200)
     offlineReadChunk = number(.offlineReadChunk, d.offlineReadChunk, 60...14400)
+    offlineMinSpeech = number(.offlineMinSpeech, d.offlineMinSpeech, 0...60)
+    offlineSpeechConfidence = number(
+      .offlineSpeechConfidence, d.offlineSpeechConfidence, 0.1...0.95)
     transcripts = value(.transcripts, d.transcripts)
     transcriptCheckFirst = number(.transcriptCheckFirst, d.transcriptCheckFirst, 10...3600)
     transcriptCheckMax = number(.transcriptCheckMax, d.transcriptCheckMax, 60...7200)
@@ -353,6 +363,8 @@ public struct Configuration: Codable, Equatable, Sendable {
     try c.encode(offlinePieceGap, forKey: .offlinePieceGap)
     try c.encode(offlinePieceMax, forKey: .offlinePieceMax)
     try c.encode(offlineReadChunk, forKey: .offlineReadChunk)
+    try c.encode(offlineMinSpeech, forKey: .offlineMinSpeech)
+    try c.encode(offlineSpeechConfidence, forKey: .offlineSpeechConfidence)
     try c.encode(transcripts, forKey: .transcripts)
     try c.encode(transcriptCheckFirst, forKey: .transcriptCheckFirst)
     try c.encode(transcriptCheckMax, forKey: .transcriptCheckMax)
@@ -396,7 +408,7 @@ public struct Configuration: Codable, Equatable, Sendable {
     case resumeGrace, pendantName, appearance, displayStyle, accentStyle
     case transcripts, transcriptCheckFirst, transcriptCheckMax, transcriptGiveUp, deleteWaitMax
     case offlineDropPaused, offlineReadWhileRecording, offlinePieceGap, offlinePieceMax,
-      offlineReadChunk
+      offlineReadChunk, offlineMinSpeech, offlineSpeechConfidence
     case probeTimeout, searchPatience, linkPatience
   }
 }

@@ -20,6 +20,8 @@ struct OfflineStatus: Equatable {
   var lastSync: Date?
   /// Seconds recorded in pause and deleted, in total.
   var deletedSeconds: Double = 0
+  /// Seconds deleted because they had no speech, in total.
+  var speechlessSeconds: Double = 0
   /// The server declares `offline`.
   var serverTakesOffline: Bool
 
@@ -171,6 +173,10 @@ struct OfflinePage: View {
             "Deleted, recorded in pause",
             value: s.deletedSeconds > 0
               ? .verbatim(DurationFormat.words(s.deletedSeconds)) : "nothing")
+          Row(
+            "Deleted, no speech",
+            value: s.speechlessSeconds > 0
+              ? .verbatim(DurationFormat.words(s.speechlessSeconds)) : "nothing")
         }
         .confirmationDialog(
           "Recorded when the app wasn’t there",

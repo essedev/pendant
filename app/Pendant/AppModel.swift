@@ -481,6 +481,7 @@ final class AppModel {
     s.problem = offline.problem
     s.lastSync = offline.lastSync
     s.deletedSeconds = offline.deletedSeconds
+    s.speechlessSeconds = offline.speechlessSeconds
     return s
   }
 

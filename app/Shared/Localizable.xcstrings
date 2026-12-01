@@ -950,6 +950,16 @@
         }
       }
     },
+    "Deleted, no speech" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancellato, senza voce"
+          }
+        }
+      }
+    },
     "Deleted, recorded in pause" : {
       "localizations" : {
         "it" : {
