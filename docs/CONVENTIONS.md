@@ -90,6 +90,11 @@ text names the English label.
   group (headers, notes, hints). Vertically 28 before a group with a header, 20 without one and
   at the top of a pushed page, 8 between a group and its note. The first launch keeps its
   content at 24 and widens surfaces to 16, as in the app.
+- A `confirmationDialog` hangs on the control that opens it, never on the page, a group or a
+  list: on iOS 26 it is a popover pointing at the view that carries it, and on a container it
+  points at the container's centre. In a `ForEach` each row carries its own dialog, presented
+  when the selected item is that row's (`selected?.id == item.id`). `alert` is centred and
+  can stay on the page.
 
 ## Prototypes
 

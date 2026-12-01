@@ -156,6 +156,19 @@ struct OfflinePage: View {
                 value: "refused", warn: true, chevron: true)
             }
             .buttonStyle(.plain)
+            // Anchored to its row: on iOS 26 the dialog is a popover pointing at the view that
+            // carries it (CONVENTIONS, iOS app).
+            .confirmationDialog(
+              "The server refused this piece",
+              isPresented: Binding(
+                get: { rejecting?.id == piece.id }, set: { if !$0 { rejecting = nil } }),
+              titleVisibility: .visible
+            ) {
+              Button("Delete it", role: .destructive) { model.discardOffline(piece.id) }
+              Button("Cancel", role: .cancel) {}
+            } message: {
+              Text(verbatim: piece.lastError ?? "")
+            }
           }
           ForEach(s.asking) { piece in
             Button {
@@ -167,6 +180,18 @@ struct OfflinePage: View {
                 value: .verbatim(DurationFormat.words(piece.seconds)), chevron: true)
             }
             .buttonStyle(.plain)
+            .confirmationDialog(
+              "Recorded when the app wasn’t there",
+              isPresented: Binding(
+                get: { deciding?.id == piece.id }, set: { if !$0 { deciding = nil } }),
+              titleVisibility: .visible
+            ) {
+              Button("Send to the server") { model.decideOffline([piece.id], send: true) }
+              Button("Delete", role: .destructive) { model.decideOffline([piece.id], send: false) }
+              Button("Cancel", role: .cancel) {}
+            } message: {
+              Text("The app doesn’t know whether it was recording or paused at that time.")
+            }
           }
           Row("Last sent", value: s.lastSync.map { .verbatim(Clock.time($0)) } ?? "never")
           Row(
@@ -177,28 +202,6 @@ struct OfflinePage: View {
             "Deleted, no speech",
             value: s.speechlessSeconds > 0
               ? .verbatim(DurationFormat.words(s.speechlessSeconds)) : "nothing")
-        }
-        .confirmationDialog(
-          "Recorded when the app wasn’t there",
-          isPresented: Binding(
-            get: { deciding != nil }, set: { if !$0 { deciding = nil } }),
-          titleVisibility: .visible, presenting: deciding
-        ) { piece in
-          Button("Send to the server") { model.decideOffline([piece.id], send: true) }
-          Button("Delete", role: .destructive) { model.decideOffline([piece.id], send: false) }
-          Button("Cancel", role: .cancel) {}
-        } message: { _ in
-          Text("The app doesn’t know whether it was recording or paused at that time.")
-        }
-        .confirmationDialog(
-          "The server refused this piece",
-          isPresented: Binding(get: { rejecting != nil }, set: { if !$0 { rejecting = nil } }),
-          titleVisibility: .visible, presenting: rejecting
-        ) { piece in
-          Button("Delete it", role: .destructive) { model.discardOffline(piece.id) }
-          Button("Cancel", role: .cancel) {}
-        } message: { piece in
-          Text(verbatim: piece.lastError ?? "")
         }
       }
       .padding(.top, 8)

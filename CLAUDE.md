@@ -64,6 +64,9 @@ firmware updates. The earlier DIY pendant on ESP32-S3 is superseded and lives in
   Italian in the catalog, or `make lint` fails (`docs/CONVENTIONS.md #Language`).
 - **No behaviour values in the app's code**: they go into the configuration schema
   (`ARCHITECTURE.md #Configuration`).
+- **A confirmation dialog hangs on its button**, also in a `ForEach` row: on iOS 26 it points
+  at the view that carries it, and on a page or group it shows up far from the tap (happened
+  with the forget dialog and with the refused pieces, `docs/CONVENTIONS.md #iOS app`).
 - **The real iPhone is needed for the pendant**: the simulator has no Bluetooth; screens are
   tested with the demo scenes. An app signed with a free Personal Team expires after 7 days.
 - The Omi app accepts only `wss://` URLs. Tailscale with the MagicDNS name did not work from
