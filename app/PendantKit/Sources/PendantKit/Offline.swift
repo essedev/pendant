@@ -185,7 +185,8 @@ public enum OfflinePlan {
   /// The pieces of `packets`, in order.
   ///
   /// A new piece starts when the judgement changes, after a silence longer than
-  /// `offlinePieceGap`, or past `offlinePieceMax` (and the server's limit when it declares one).
+  /// `offlinePieceGap`, when the time goes back, or past `offlinePieceMax` (and the server's
+  /// limit when it declares one).
   /// Inside a piece a new span starts after more than a second without packets: the pendant
   /// stops writing in silence, and the server puts the silence back from the spans' times. The
   /// first piece of a window recorded while recording continues the interrupted conversation
@@ -236,21 +237,46 @@ public enum OfflinePlan {
           action: resolved))
       current = []
     }
+    // Where the piece and its last span start, and their frames, as `close` will send them: the
+    // limit is checked on those, since a span's frames can run past its packets' times.
+    var pieceStart = Date.distantPast
+    var spanStart = Date.distantPast
+    var pieceFrames = 0
+    var spanFrames = 0
     for p in packets where !p.frames.isEmpty {
       let a = action(for: p)
+      let start = p.time.addingTimeInterval(-Double(p.frames.count) * frameSeconds)
+      var newSpan = true
       if let last = current.last {
         let gap = p.time.timeIntervalSince(last.time)
-        // The piece's span starts a packet before its first time and ends at its last: keep a
-        // second of margin under the limit, which the server checks on both.
-        let length = p.time.timeIntervalSince(current[0].time) + 1
-        if a != currentAction || gap > config.offlinePieceGap || length > maxSeconds
-          || away.window(at: p.time) != away.window(at: last.time)
+        newSpan = gap > 1
+        let end =
+          newSpan
+          ? p.time
+          : spanStart.addingTimeInterval(Double(spanFrames + p.frames.count) * frameSeconds)
+        let length = max(
+          end.timeIntervalSince(pieceStart), Double(pieceFrames + p.frames.count) * frameSeconds)
+        // A second of margin under the limit, which the server checks on both lengths. A time
+        // going back (the clock set again) would put a span before the piece's start.
+        if a != currentAction || gap > config.offlinePieceGap || gap < 0
+          || length > maxSeconds - 1 || away.window(at: p.time) != away.window(at: last.time)
         {
           close()
+          newSpan = true
         }
       }
-      if current.isEmpty { currentAction = a }
+      if current.isEmpty {
+        currentAction = a
+        pieceStart = start
+        pieceFrames = 0
+      }
+      if newSpan {
+        spanStart = start
+        spanFrames = 0
+      }
       current.append(p)
+      pieceFrames += p.frames.count
+      spanFrames += p.frames.count
     }
     close()
     return out

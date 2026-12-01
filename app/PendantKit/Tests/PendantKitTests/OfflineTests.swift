@@ -130,6 +130,34 @@ private func packet(_ seq: UInt64, _ seconds: Double, frames: Int = 5) -> Stored
     #expect(pieces[1].seqFirst == 4)
   }
 
+  @Test func startsANewPieceWhenTheClockGoesBack() {
+    var away = AwayLog()
+    away.left(at: t0.addingTimeInterval(-1000), recording: true, conversation: nil, submission: nil)
+    // The clock was set 218 s back in the middle: one piece would have a span before its start.
+    let packets = [packet(0, 100), packet(1, 101), packet(2, -118), packet(3, -117)]
+    let pieces = OfflinePlan.pieces(packets, away: away, config: .defaults)
+    #expect(pieces.map(\.seqFirst) == [0, 2])
+    for piece in pieces {
+      #expect(piece.spans.allSatisfy { $0.at >= piece.startedAt && $0.at <= piece.endedAt })
+    }
+  }
+
+  @Test func keepsPiecesUnderTheLimitWhenFramesOutrunTheClock() {
+    var away = AwayLog()
+    away.left(at: t0.addingTimeInterval(-10), recording: true, conversation: nil, submission: nil)
+    var config = Configuration.defaults
+    config.offlinePieceMax = 60
+    // 1.2 s of frames for every second of clock, as a real piece refused at 1800.12 s had.
+    let packets = (0..<100).map { packet(UInt64($0), Double($0), frames: 60) }
+    let pieces = OfflinePlan.pieces(packets, away: away, config: config)
+    #expect(pieces.count > 1)
+    for piece in pieces {
+      #expect(piece.endedAt.timeIntervalSince(piece.startedAt) <= 59)
+      #expect(piece.seconds <= 59)
+    }
+    #expect(zip(pieces, pieces.dropFirst()).allSatisfy { $0.seqLast + 1 == $1.seqFirst })
+  }
+
   @Test func addsOfflineConversationsAndFoldsAudioIntoOthers() {
     var log = ConversationLog()
     log.begin(at: t0)
